@@ -1,8 +1,9 @@
 /**
- * Designated icon for each tokenized stock: a rounded tile in the company's brand colour with a simple symbol.
- * These are symbolic marks (not the official company logos). Unknown tickers fall back to a neutral gold tile.
+ * Icon for each tokenized stock. Uses the issuer's own icon when the token config has one; if it is missing or
+ * fails to load, a rounded tile in the company's brand colour with a simple symbolic mark shows instead
+ * (not the official company logo). Unknown tickers fall back to a neutral gold tile.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Apple, Cpu, Infinity as InfinityIcon, Landmark } from 'lucide-react'
 
 interface Brand { color: string; glyph: (size: number) => ReactNode }
@@ -30,7 +31,19 @@ const BRANDS: Record<string, Brand> = {
   },
 }
 
-export function StockIcon({ symbol, size = 40 }: { symbol: string; size?: number }) {
+export function StockIcon({ symbol, size = 40, src }: { symbol: string; size?: number; src?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (src && !failed) {
+    return (
+      <img
+        src={src} alt={symbol} title={symbol} width={size} height={size}
+        loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="shrink-0 object-cover"
+        style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), background: 'rgba(255,255,255,0.06)', boxShadow: '0 0 0 1px rgba(255,255,255,0.14)' }}
+      />
+    )
+  }
   const brand = BRANDS[symbol]
   const color = brand?.color ?? '#F5C842'
   const inner = Math.round(size * 0.5)

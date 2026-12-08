@@ -67,7 +67,7 @@ export function StockSummaryLink({ onOpen }: { onOpen: () => void }) {
   const { data: snap } = useStockTreasury()
   if (!chain.stock) return null
   const held = (snap?.holdings ?? []).filter(h => h.deployed && (h.balance ?? 0n) > 0n)
-  const symbols = (snap?.holdings ?? chain.stock.tokens.map(token => ({ token }))).slice(0, 3).map(h => h.token.symbol)
+  const preview = (held.length > 0 ? held.map(h => h.token) : chain.stock.tokens).slice(0, 3)
   return (
     <button
       onClick={onOpen}
@@ -75,7 +75,7 @@ export function StockSummaryLink({ onOpen }: { onOpen: () => void }) {
       aria-label="Open Stock Treasury"
     >
       <div className="flex shrink-0 -space-x-2">
-        {symbols.map(s => <span key={s} className="rounded-xl ring-2 ring-[#0c0c0c]"><StockIcon symbol={s} size={28} /></span>)}
+        {preview.map(t => <span key={t.symbol} className="rounded-xl ring-2 ring-[#0c0c0c]"><StockIcon symbol={t.symbol} src={t.icon} size={28} /></span>)}
       </div>
       <div className="min-w-0 flex-1">
         <p className="display text-[0.95rem] font-bold" style={{ color: 'var(--ink)', letterSpacing: '-0.02em' }}>Stock Treasury</p>
@@ -98,6 +98,7 @@ export function StocksPage() {
   const fee = useFeeConfig()
   const [details, setDetails] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
+  const [showAll, setShowAll] = useState(false)
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['stock-treasury'] })
@@ -126,6 +127,16 @@ export function StocksPage() {
   const stocksUsd = priced.reduce((sum, h) => sum + (usdOf(h) ?? 0), 0)
   const usdcUsd = snap?.treasuryUsdc != null ? Number(formatUnits(snap.treasuryUsdc, 6)) : null
   const totalUsd = usdcUsd !== null && priced.length > 0 ? usdcUsd + stocksUsd : null
+
+  // Stocks the treasury holds come first. With many listed stocks, the rest sit behind "Show all".
+  const amountOf = (h: (typeof holdings)[number]): number =>
+    h.deployed && h.balance !== null ? Number(formatUnits(h.balance, h.decimals)) : 0
+  const sorted = [...holdings].sort((a, b) => (usdOf(b) ?? amountOf(b)) - (usdOf(a) ?? amountOf(a)))
+  const heldNow = sorted.filter(h => amountOf(h) > 0)
+  const collapsed = heldNow.length > 0 ? heldNow : sorted.slice(0, 6)
+  const shownHoldings = showAll || sorted.length <= collapsed.length ? sorted : collapsed
+  const hiddenCount = sorted.length - collapsed.length
+  const stackHoldings = (heldNow.length > 0 ? heldNow : sorted).slice(0, 6)
 
   const sendFees = () => {
     if (!stock.router) return
@@ -202,7 +213,12 @@ export function StocksPage() {
           </p>
         )}
         <div className="mt-4 flex -space-x-2">
-          {holdings.map(h => <span key={h.token.symbol} className="rounded-xl ring-2 ring-[#16130a]"><StockIcon symbol={h.token.symbol} size={32} /></span>)}
+          {stackHoldings.map(h => <span key={h.token.symbol} className="rounded-xl ring-2 ring-[#16130a]"><StockIcon symbol={h.token.symbol} src={h.token.icon} size={32} /></span>)}
+          {sorted.length > stackHoldings.length && (
+            <span className="flex size-8 items-center justify-center rounded-xl text-[0.65rem] font-bold ring-2 ring-[#16130a]" style={{ background: 'rgba(255,255,255,0.10)', color: 'var(--ink-2)' }}>
+              +{sorted.length - stackHoldings.length}
+            </span>
+          )}
         </div>
         <p className="mt-4 text-sm leading-relaxed" style={{ color: live ? 'var(--ink-2)' : 'var(--muted)' }}>{headline}</p>
         {canConnect && (
@@ -307,12 +323,14 @@ export function StocksPage() {
 
       {/* Holdings */}
       <div className="surface rounded-3xl p-5">
-        <p className={`${label} mb-3`} style={{ color: 'var(--subtle)' }}>Stock holdings</p>
+        <p className={`${label} mb-3`} style={{ color: 'var(--subtle)' }}>
+          Stock holdings <span className="tabular-nums" style={{ opacity: 0.7 }}>· {sorted.length} listed</span>
+        </p>
         <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-          {holdings.map(h => (
+          {shownHoldings.map(h => (
             <li key={h.token.symbol} className="surface-inner flex flex-col gap-3 rounded-2xl px-3.5 py-3.5">
               <div className="flex items-center gap-3">
-                <StockIcon symbol={h.token.symbol} size={40} />
+                <StockIcon symbol={h.token.symbol} src={h.token.icon} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="display text-sm font-bold" style={{ color: 'var(--ink)' }}>{h.token.symbol}</p>
                   <p className="truncate text-xs" style={{ color: 'var(--subtle)' }}>{h.token.name}</p>
@@ -337,6 +355,16 @@ export function StocksPage() {
             </li>
           ))}
         </ul>
+        {sorted.length > collapsed.length && (
+          <button
+            onClick={() => setShowAll(v => !v)}
+            aria-expanded={showAll}
+            className="btn-ghost mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold"
+          >
+            {showAll ? 'Show fewer' : `Show all ${sorted.length} stocks (${hiddenCount} more)`}
+            <ChevronDown className="size-4 transition-transform" style={{ transform: showAll ? 'rotate(180deg)' : 'none' }} />
+          </button>
+        )}
         {illustrative && <p className="mt-3 text-xs" style={{ color: 'var(--subtle)' }}>Test tokens standing in for real tokenized stocks. Dollar values are illustrative, not market prices.</p>}
       </div>
 

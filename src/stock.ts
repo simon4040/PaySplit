@@ -111,7 +111,7 @@ export async function readStockSnapshot(client: PublicClient, chain: ChainSetup)
   deployedTokens.forEach((t, i) => {
     const bal = b[1 + i * 2] as bigint | undefined
     const dec = b[2 + i * 2] as number | undefined
-    byAddress.set(t.address.toLowerCase(), { balance: bal ?? null, decimals: dec !== undefined ? Number(dec) : 18 })
+    byAddress.set(t.address.toLowerCase(), { balance: bal ?? null, decimals: dec !== undefined ? Number(dec) : (t.decimals ?? 18) })
   })
 
   return {
@@ -124,7 +124,7 @@ export async function readStockSnapshot(client: PublicClient, chain: ChainSetup)
     treasuryUsdc: (b[0] as bigint | undefined) ?? null,
     holdings: stock.tokens.map(token => {
       const hit = byAddress.get(token.address.toLowerCase())
-      return { token, deployed: !isZero(token.address), decimals: hit?.decimals ?? 18, balance: hit?.balance ?? null }
+      return { token, deployed: !isZero(token.address), decimals: hit?.decimals ?? token.decimals ?? 18, balance: hit?.balance ?? null }
     }),
   }
 }

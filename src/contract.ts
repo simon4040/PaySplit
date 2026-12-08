@@ -22,6 +22,10 @@ export interface StockToken {
   address: `0x${string}`
   /** Illustrative USD price per token (test tokens only). */
   usdPrice?: number
+  /** Decimals to use only if the onchain read fails. */
+  decimals?: number
+  /** Optional icon URL; the symbolic tile shows if it is missing or fails to load. */
+  icon?: string
 }
 
 /** Base-only Stock Treasury setup (chains without a `stock` entry in src/network.ts never get one). */
