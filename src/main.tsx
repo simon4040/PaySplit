@@ -22,6 +22,9 @@ import { Toaster } from 'sonner'
 import { config } from './config'
 import App from './App'
 import './index.css'
+import { installShareSync } from './helpers/share'
+
+installShareSync()
 
 const queryClient = new QueryClient()
 

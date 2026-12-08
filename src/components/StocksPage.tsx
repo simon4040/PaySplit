@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAccount, useSwitchChain, useWaitForTransactionReceipt } from 'wagmi'
 import { useWriteContract } from '@/hooks/useWrite'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, ExternalLink, Info, Landmark, Loader2, Link2 } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronRight, ExternalLink, Info, Landmark, Loader2, Link2 } from 'lucide-react'
 import { formatUnits } from 'viem'
 import { toast } from 'sonner'
 import { useChain } from '@/hooks/useChain'
@@ -16,12 +16,6 @@ import { explorerAddressUrl } from '@/explorer'
 import { bpsToPercent, formatAddress, parseOnchainError } from '@/utils'
 import { StockIcon } from '@/components/StockIcon'
 
-const card: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.035)',
-  border: '1px solid rgba(245,200,66,0.12)',
-  boxShadow: '0 4px 24px rgba(0,0,0,0.24)',
-}
-const inner: React.CSSProperties = { background: 'rgba(0,0,0,0.26)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06)' }
 const label = 'text-[0.65rem] font-semibold uppercase tracking-widest'
 
 /** Token amount with up to 4 decimals, trailing zeros trimmed (keeps at least 2). */
@@ -77,14 +71,14 @@ export function StockSummaryLink({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.99] hover:bg-white/[0.04]"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(245,200,66,0.10)' }}
+      className="surface flex min-h-[4rem] w-full items-center gap-3 rounded-3xl px-4 py-3 text-left transition-all active:scale-[0.99] hover:bg-white/[0.04]"
+      aria-label="Open Stock Treasury"
     >
       <div className="flex shrink-0 -space-x-2">
         {symbols.map(s => <span key={s} className="rounded-xl ring-2 ring-[#0c0c0c]"><StockIcon symbol={s} size={28} /></span>)}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>Stock Treasury</p>
+        <p className="display text-[0.95rem] font-bold" style={{ color: 'var(--ink)', letterSpacing: '-0.02em' }}>Stock Treasury</p>
         <p className="truncate text-xs tabular-nums" style={{ color: 'var(--muted)' }}>
           {snap?.treasuryUsdc != null ? `${fmt(snap.treasuryUsdc)} USDC` : '…'} · {held.length} stock{held.length === 1 ? '' : 's'}
         </p>
@@ -170,20 +164,28 @@ export function StocksPage() {
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div className="flex items-center gap-2.5 px-1">
-        <div className="flex size-9 items-center justify-center rounded-xl" style={{ background: 'rgba(245,200,66,0.10)', border: '1px solid rgba(245,200,66,0.22)', color: 'var(--accent)' }}>
-          <Landmark className="size-4.5" />
+      <div className="flex items-center gap-3 px-1">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'linear-gradient(145deg, rgba(245,200,66,0.22), rgba(245,200,66,0.06))', boxShadow: 'inset 0 0 0 1px rgba(245,200,66,0.32), 0 6px 22px rgba(245,200,66,0.12)', color: 'var(--accent)' }}>
+          <Landmark className="size-5" aria-hidden />
         </div>
-        <h2 className="display text-xl font-bold" style={{ color: 'var(--ink)', letterSpacing: '-0.02em' }}>Stock Treasury</h2>
-        <span className="rounded-md px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider" style={{ background: 'rgba(255,255,255,0.07)', color: 'var(--muted)' }}>{chain.label}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="display text-xl font-bold leading-tight" style={{ color: 'var(--ink)', letterSpacing: '-0.02em' }}>Stock Treasury</h2>
+          <p className="mt-0.5 flex items-center gap-2 text-xs" style={{ color: 'var(--muted)' }}>
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold" style={{ background: 'rgba(61,123,255,0.14)', color: '#8FB0FF' }}>
+              <span className="size-1.5 rounded-full" style={{ background: 'var(--chain-base)' }} />{chain.label}
+            </span>
+            {snap && (
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold"
+                style={{ background: live ? 'var(--emerald-dim)' : 'rgba(255,255,255,0.06)', color: live ? 'var(--emerald)' : 'var(--muted)' }}>
+                {live && <span className="size-1.5 animate-pulse rounded-full bg-current" />}{live ? 'Live' : router ? 'Not live' : 'Not set up'}
+              </span>
+            )}
+          </p>
+        </div>
       </div>
 
       {/* Headline */}
-      <div className="rounded-3xl p-6" style={{
-        background: 'linear-gradient(135deg, rgba(245,200,66,0.09) 0%, rgba(255,255,255,0.025) 100%)',
-        border: '1px solid rgba(245,200,66,0.20)',
-        boxShadow: '0 8px 40px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.05)',
-      }}>
+      <div className="surface-hero rounded-3xl p-6">
         <p className={label} style={{ color: 'var(--muted)' }}>Treasury holds</p>
         <div className="mt-2 flex items-baseline gap-2">
           <span className="display font-bold tabular-nums" style={{ color: 'var(--ink)', fontSize: 'clamp(2.4rem,10vw,3.2rem)', letterSpacing: '-0.04em', lineHeight: 1 }}>
@@ -207,8 +209,7 @@ export function StocksPage() {
           <button
             onClick={connectSplit}
             disabled={connect.pending || connect.confirming}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold transition-all active:scale-[0.99] disabled:cursor-not-allowed"
-            style={{ background: 'var(--accent)', color: '#0c0c0c', boxShadow: '0 4px 24px rgba(245,200,66,0.24)' }}
+            className="btn-gold mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {connect.pending || connect.confirming
               ? <><Loader2 className="size-4 animate-spin" />{connect.pending ? 'Confirm in wallet…' : 'Switching on…'}</>
@@ -216,6 +217,32 @@ export function StocksPage() {
           </button>
         )}
       </div>
+
+      {/* How fees reach the treasury: every number is read from the contracts */}
+      {router && snap && (
+        <div className="surface rounded-3xl p-5">
+          <p className={`${label} mb-4`} style={{ color: 'var(--subtle)' }}>How fees reach the treasury</p>
+          <ol className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-1.5 text-center" aria-label="Fee flow">
+            <li className="surface-inner rounded-2xl px-2 py-3">
+              <p className="display text-lg font-bold tabular-nums" style={{ color: 'var(--ink)' }}>{feePct ? `${feePct}%` : '…'}</p>
+              <p className="mt-0.5 text-[0.65rem] leading-tight" style={{ color: 'var(--subtle)' }}>protocol fee</p>
+            </li>
+            <li aria-hidden className="flex items-center"><ArrowRight className="size-3.5" style={{ color: 'var(--subtle)' }} /></li>
+            <li className="surface-inner rounded-2xl px-2 py-3">
+              <p className="display text-lg font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{stockPct}%</p>
+              <p className="mt-0.5 text-[0.65rem] leading-tight" style={{ color: 'var(--subtle)' }}>stock share</p>
+            </li>
+            <li aria-hidden className="flex items-center"><ArrowRight className="size-3.5" style={{ color: 'var(--subtle)' }} /></li>
+            <li className="surface-inner rounded-2xl px-2 py-3">
+              <p className="display text-lg font-bold" style={{ color: live ? 'var(--emerald)' : 'var(--muted)' }}>{live ? 'Live' : 'Off'}</p>
+              <p className="mt-0.5 text-[0.65rem] leading-tight" style={{ color: 'var(--subtle)' }}>treasury</p>
+            </li>
+          </ol>
+          <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--subtle)' }}>
+            The other {restPct}% of each fee goes to the fee wallet.
+          </p>
+        </div>
+      )}
 
       {/* Disclosure: the headline is always visible; the detail folds. Nothing here is hardcoded to one network or wallet. */}
       <div className="rounded-3xl p-5" role="note" style={{ background: 'rgba(245,200,66,0.045)', border: '1px solid rgba(245,200,66,0.16)' }}>
@@ -252,7 +279,7 @@ export function StocksPage() {
 
       {/* Fees waiting */}
       {router && (
-        <div className="rounded-3xl p-5" style={card}>
+        <div className="surface rounded-3xl p-5">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className={label} style={{ color: 'var(--subtle)' }}>Fees waiting</p>
@@ -263,8 +290,8 @@ export function StocksPage() {
             <button
               onClick={sendFees}
               disabled={sendOff}
-              className="shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed"
-              style={{ background: sendOff ? 'rgba(255,255,255,0.06)' : 'var(--accent)', color: sendOff ? 'var(--muted)' : '#0c0c0c' }}
+              className={`min-h-11 shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed ${sendOff ? '' : 'btn-gold'}`}
+              style={sendOff ? { background: 'rgba(255,255,255,0.06)', color: 'var(--muted)' } : undefined}
             >
               {sendBusy ? <span className="flex items-center gap-1.5"><Loader2 className="size-3.5 animate-spin" />{send.pending ? 'Confirm…' : 'Sending…'}</span>
                 : !isConnected ? 'Connect wallet'
@@ -279,17 +306,19 @@ export function StocksPage() {
       )}
 
       {/* Holdings */}
-      <div className="rounded-3xl p-5" style={card}>
+      <div className="surface rounded-3xl p-5">
         <p className={`${label} mb-3`} style={{ color: 'var(--subtle)' }}>Stock holdings</p>
-        <ul className="space-y-2">
+        <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
           {holdings.map(h => (
-            <li key={h.token.symbol} className="flex items-center gap-3 rounded-2xl px-3.5 py-3" style={inner}>
-              <StockIcon symbol={h.token.symbol} size={40} />
-              <div className="min-w-0 flex-1">
-                <p className="display text-sm font-bold" style={{ color: 'var(--ink)' }}>{h.token.symbol}</p>
-                <p className="truncate text-xs" style={{ color: 'var(--subtle)' }}>{h.token.name}</p>
+            <li key={h.token.symbol} className="surface-inner flex flex-col gap-3 rounded-2xl px-3.5 py-3.5">
+              <div className="flex items-center gap-3">
+                <StockIcon symbol={h.token.symbol} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="display text-sm font-bold" style={{ color: 'var(--ink)' }}>{h.token.symbol}</p>
+                  <p className="truncate text-xs" style={{ color: 'var(--subtle)' }}>{h.token.name}</p>
+                </div>
               </div>
-              <div className="text-right">
+              <div>
                 {h.deployed && h.balance !== null ? (
                   <>
                     <p className="display text-base font-bold tabular-nums" style={{ color: h.balance > 0n ? 'var(--accent)' : 'var(--muted)' }}>

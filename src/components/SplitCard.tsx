@@ -7,8 +7,16 @@ import { useAccount, useReadContract, useWaitForTransactionReceipt, useSwitchCha
 import { useWriteContract } from '@/hooks/useWrite'
 import { erc20Abi } from 'viem'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, ExternalLink, ArrowDownToLine, Send, GitBranch, Copy, Check } from 'lucide-react'
+import { Loader2, ArrowDownToLine, Send, GitBranch, Copy, Check, Share2, SearchX } from 'lucide-react'
 import { toast } from 'sonner'
+import { ReceiptCard } from '@/components/ReceiptCard'
+import { ShareSheet } from '@/components/ShareSheet'
+import { motion } from 'framer-motion'
+import { recipientColor, springs } from '@/components/ui'
+import { readDeposit, readPayout, type DepositReceipt, type PayoutReceipt, type Receipt } from '@/helpers/receipts'
+import { splitPath } from '@/helpers/deeplink'
+import type { CardData } from '@/helpers/shareCard'
+import { useSplitName, displayName } from '@/hooks/useSplitName'
 import { TokenUSDC } from '@web3icons/react'
 import { useChain } from '@/hooks/useChain'
 import { formatUsdc, parseUsdc, bpsToPercent, formatAddress, parseOnchainError } from '@/utils'
@@ -64,7 +72,7 @@ const QUICK_AMOUNTS = ['1', '5', '10', '25', '100']
 
 // ─── Deposit ──────────────────────────────────────────────────────────────────
 
-function DepositSection({ splitId, onDeposited }: { splitId: bigint; onDeposited: () => void }) {
+function DepositSection({ splitId, onDeposited, onShare }: { splitId: bigint; onDeposited: () => void; onShare: (r: DepositReceipt) => void }) {
   const chain = useChain()
   const queryClient = useQueryClient()
   const [amount, setAmount] = useState('')
@@ -114,6 +122,7 @@ function DepositSection({ splitId, onDeposited }: { splitId: bigint; onDeposited
     hash: depositHash, query: { enabled: !!depositHash },
   })
 
+  const depositInfo = readDeposit(depositReceipt, chain.factory.abi, chain.factory.address, splitId)
   const txUrl = depositHash ? explorerTxUrl(chain.id, depositHash) : null
   const isBusy = approveP || approveConf || depositP || depositConf
 
@@ -153,28 +162,16 @@ function DepositSection({ splitId, onDeposited }: { splitId: bigint; onDeposited
 
   if (depositDone) {
     return (
-      <div className="rounded-2xl p-4 flex items-center justify-between" style={{
-        background: 'rgba(245,200,66,0.06)', border: '1px solid rgba(245,200,66,0.20)',
-      }}>
-        <div className="flex items-center gap-3">
-          <div className="size-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(245,200,66,0.12)' }}>
-            <svg className="size-4" viewBox="0 0 20 20" fill="none">
-              <path d="M4 10l4 4 8-8" stroke="#F5C842" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-sm font-semibold" style={{ color: 'var(--success)' }}>USDC deposited</p>
-            {txUrl && (
-              <a href={txUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
-                View on explorer <ExternalLink className="size-3" />
-              </a>
-            )}
-          </div>
-        </div>
-        <button onClick={() => { resetDeposit(); setAmount('') }} className="text-xs font-medium" style={{ color: 'var(--muted)' }}>
-          Deposit more
-        </button>
-      </div>
+      <ReceiptCard
+        title="USDC deposited"
+        line={depositInfo
+          ? `${fmtPrecise(depositInfo.net)} USDC added to the split${depositInfo.fee > 0n ? ` · ${fmtPrecise(depositInfo.fee)} fee` : ''}`
+          : undefined}
+        txUrl={txUrl}
+        onShare={depositInfo ? () => onShare(depositInfo) : undefined}
+        onReset={() => { resetDeposit(); setAmount('') }}
+        resetLabel="Deposit more"
+      />
     )
   }
 
@@ -261,11 +258,12 @@ function DepositSection({ splitId, onDeposited }: { splitId: bigint; onDeposited
 // ─── Distribute ───────────────────────────────────────────────────────────────
 
 function DistributeSection({
-  splitId, balance, onDistributed,
+  splitId, balance, onDistributed, onShare,
 }: {
   splitId: bigint
   balance: bigint
   onDistributed: () => void
+  onShare: (r: PayoutReceipt) => void
 }) {
   const chain = useChain()
   const queryClient = useQueryClient()
@@ -281,6 +279,7 @@ function DistributeSection({
     hash, query: { enabled: !!hash },
   })
 
+  const payoutInfo = readPayout(receipt, chain.factory.abi, chain.factory.address, splitId)
   const txUrl = hash ? explorerTxUrl(chain.id, hash) : null
   const notifiedRef = useRef<string | null>(null)
 
@@ -305,26 +304,16 @@ function DistributeSection({
 
   if (isSuccess) {
     return (
-      <div className="rounded-2xl p-4 flex items-center justify-between" style={{
-        background: 'rgba(245,200,66,0.06)', border: '1px solid rgba(245,200,66,0.20)',
-      }}>
-        <div className="flex items-center gap-3">
-          <div className="size-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(245,200,66,0.12)' }}>
-            <svg className="size-4" viewBox="0 0 20 20" fill="none">
-              <path d="M4 10l4 4 8-8" stroke="#F5C842" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-sm font-semibold" style={{ color: 'var(--success)' }}>Distributed</p>
-            {txUrl && (
-              <a href={txUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
-                View on explorer <ExternalLink className="size-3" />
-              </a>
-            )}
-          </div>
-        </div>
-        <button onClick={reset} className="text-xs font-medium" style={{ color: 'var(--muted)' }}>Reset</button>
-      </div>
+      <ReceiptCard
+        title="Distributed"
+        line={payoutInfo
+          ? `${fmtPrecise(payoutInfo.amount)} USDC sent to ${payoutInfo.recipientCount} ${payoutInfo.recipientCount === 1 ? 'recipient' : 'recipients'}`
+          : undefined}
+        txUrl={txUrl}
+        onShare={payoutInfo ? () => onShare(payoutInfo) : undefined}
+        onReset={reset}
+        resetLabel="Done"
+      />
     )
   }
 
@@ -371,11 +360,16 @@ function DistributeSection({
 
 // ─── Root card ────────────────────────────────────────────────────────────────
 
+type ActionTab = 'fund' | 'payout'
+
 export function SplitCard({ splitId }: Props) {
   const chain = useChain()
   const [optimisticBalanceZero, setOptimisticBalanceZero] = useState(false)
+  const [tabPick, setTabPick] = useState<ActionTab | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [shareReceipt, setShareReceipt] = useState<Receipt | null>(null)
 
-  const { data: splitData, isLoading: splitLoading, refetch: refetchSplit } = useReadContract({
+  const { data: splitData, isLoading: splitLoading, isError: splitError, refetch: refetchSplit } = useReadContract({
     address: chain.factory.address, abi: chain.factory.abi,
     functionName: 'getSplit', args: [splitId], chainId: chain.id,
     query: { refetchInterval: 8000 },
@@ -392,6 +386,7 @@ export function SplitCard({ splitId }: Props) {
 
   const { address: me } = useAccount()
   const { labelFor, onChain: tagsOnChain } = useRecipientLabels(splitId, addrs)
+  const { name } = useSplitName(splitId)
   const [editingTags, setEditingTags] = useState(false)
   const isCreator = !!me && !!creator && creator.toLowerCase() === me.toLowerCase()
 
@@ -399,6 +394,9 @@ export function SplitCard({ splitId }: Props) {
   const isLoading = splitLoading || recLoading
   const formattedBalance = formatUsdc(balance)
   const hasBalance = balance > 0n
+
+  // Which action is showing: your pick, else Pay out when there is money to pay, else Add funds.
+  const tab: ActionTab = tabPick ?? (hasBalance ? 'payout' : 'fund')
 
   const handleDistributed = () => {
     setOptimisticBalanceZero(true)
@@ -410,28 +408,82 @@ export function SplitCard({ splitId }: Props) {
     void refetchSplit()
   }
 
+  // The date on the card is when you opened Share (read in the click, not during render)
+  const [shareDate, setShareDate] = useState('')
+  const openShare = (r: Receipt | null) => {
+    setShareDate(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }))
+    setShareReceipt(r)
+    setShareOpen(true)
+  }
+
+  const splitName = displayName(splitId, name)
+  const cardFor = (r: Receipt | null): Omit<CardData, 'host'> => {
+    const date = shareDate
+    const base = {
+      chainKey: chain.key, chainLabel: chain.label, splitName, splitId: splitId.toString(),
+      recipients: addrs.map((a, i) => ({ label: labelFor(a), addr: a, bps: Number(bpsArr[i] ?? 0n) })),
+    }
+    if (r?.kind === 'payout') {
+      return { ...base, kind: 'payout', amount: fmtPrecise(r.amount),
+        detail: `sent to ${r.recipientCount} ${r.recipientCount === 1 ? 'recipient' : 'recipients'}`,
+        footer: `${r.txHash.slice(0, 10)}… · ${date}` }
+    }
+    if (r?.kind === 'deposit') {
+      return { ...base, kind: 'deposit', amount: fmtPrecise(r.net),
+        detail: r.fee > 0n ? `after a ${fmtPrecise(r.fee)} USDC protocol fee` : 'no protocol fee',
+        footer: `${r.txHash.slice(0, 10)}… · ${date}` }
+    }
+    return { ...base, kind: 'split', amount: formatUsdc(balance),
+      detail: totalDistributed > 0n ? `${formatUsdc(totalDistributed)} USDC paid out all-time` : `${addrs.length} ${addrs.length === 1 ? 'recipient' : 'recipients'}`,
+      footer: date }
+  }
+  const shareText = shareReceipt?.kind === 'payout'
+    ? `Paid out ${fmtPrecise(shareReceipt.amount)} USDC to ${shareReceipt.recipientCount} recipients on ${chain.label} with PaySplit.`
+    : shareReceipt?.kind === 'deposit'
+      ? `Added ${fmtPrecise(shareReceipt.net)} USDC to "${splitName}" on ${chain.label} with PaySplit.`
+      : `"${splitName}": a USDC payment split on ${chain.label}. Fund it or follow the payouts:`
+
+  if (splitError && !splitData && !splitLoading) {
+    return (
+      <div className="surface flex flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center" role="alert">
+        <div className="flex size-12 items-center justify-center rounded-2xl" style={{ background: 'rgba(255,255,255,0.05)' }}>
+          <SearchX className="size-5" style={{ color: 'var(--subtle)' }} />
+        </div>
+        <p className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>Split #{splitId.toString()} could not be loaded</p>
+        <p className="max-w-[18rem] text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+          It may not exist on {chain.label}, or the network is slow right now.
+        </p>
+        <button onClick={() => void refetchSplit()} className="btn-ghost min-h-11 rounded-xl px-4 text-sm font-semibold">Try again</button>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       {/* Balance hero */}
-      <div className="rounded-3xl p-7" style={{
-        background: 'linear-gradient(135deg, rgba(245,200,66,0.08) 0%, rgba(255,255,255,0.03) 100%)',
-        border: '1px solid rgba(245,200,66,0.18)',
-        boxShadow: '0 8px 40px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.05)',
-      }}>
-        <div className="flex items-center gap-2 mb-5">
+      <div className="surface-hero rounded-3xl p-6">
+        <div className="mb-5 flex items-center gap-2">
           <TokenUSDC variant="branded" size={18} />
           <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>Balance</span>
           {hasBalance && (
-            <span className="ml-auto flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-0.5"
-              style={{ background: 'rgba(245,200,66,0.12)', color: 'var(--success)' }}>
-              <span className="size-1.5 rounded-full bg-current animate-pulse inline-block" />
+            <span className="flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+              style={{ background: 'var(--emerald-dim)', color: 'var(--emerald)' }}>
+              <span className="inline-block size-1.5 animate-pulse rounded-full bg-current" />
               Ready
             </span>
           )}
+          <button
+            onClick={() => openShare(null)}
+            disabled={isLoading}
+            aria-label="Share this split"
+            className="btn-ghost ml-auto flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-50"
+          >
+            <Share2 className="size-3.5" /> Share
+          </button>
         </div>
 
         {isLoading ? (
-          <div className="h-14 w-44 rounded-2xl animate-pulse" style={{ background: 'rgba(255,255,255,0.07)' }} />
+          <div className="skeleton h-14 w-44 rounded-2xl" />
         ) : (
           <>
             <div className="flex items-baseline gap-2.5">
@@ -440,22 +492,57 @@ export function SplitCard({ splitId }: Props) {
               </span>
               <span className="text-xl font-medium" style={{ color: 'var(--muted)' }}>USDC</span>
             </div>
-            {totalDistributed > 0n && (
-              <p className="mt-2 text-xs tabular-nums" style={{ color: 'var(--muted)' }}>
-                {formatUsdc(totalDistributed)} USDC distributed all-time
-              </p>
-            )}
+            <div className="mt-3 flex flex-wrap gap-2 text-xs tabular-nums">
+              <span className="rounded-full px-2.5 py-1" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--ink-2)' }}>
+                {addrs.length} {addrs.length === 1 ? 'recipient' : 'recipients'}
+              </span>
+              {totalDistributed > 0n && (
+                <span className="rounded-full px-2.5 py-1" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--ink-2)' }}>
+                  {formatUsdc(totalDistributed)} USDC paid out
+                </span>
+              )}
+            </div>
           </>
         )}
       </div>
 
+      {/* Actions: Add funds / Pay out */}
+      <div className="surface rounded-3xl p-4">
+        <div role="tablist" aria-label="Split actions" className="relative mb-4 grid grid-cols-2 gap-1 rounded-2xl p-1" style={{ background: 'rgba(0,0,0,0.30)' }}>
+          {([['fund', 'Add funds'], ['payout', 'Pay out']] as const).map(([key, label]) => {
+            const active = tab === key
+            return (
+              <button
+                key={key} role="tab" id={`tab-${key}`} aria-selected={active} aria-controls={`panel-${key}`}
+                onClick={() => setTabPick(key)}
+                className="relative min-h-11 rounded-xl text-sm font-semibold transition-colors"
+                style={{ color: active ? '#0c0c0c' : 'var(--muted)' }}
+              >
+                {active && (
+                  <motion.span layoutId="split-action-pill" transition={springs.snappy}
+                    className="absolute inset-0 rounded-xl" style={{ background: 'var(--gold-grad)', boxShadow: '0 4px 18px rgba(245,200,66,0.28)' }} />
+                )}
+                <span className="relative z-10 flex items-center justify-center gap-1.5">
+                  {key === 'fund' ? <Send className="size-3.5" /> : <ArrowDownToLine className="size-3.5" />}
+                  {label}
+                  {key === 'payout' && hasBalance && !active && <span className="size-1.5 rounded-full" style={{ background: 'var(--emerald)' }} aria-label="Funds ready" />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {/* Both stay mounted so an amount you typed or a transaction in progress is never lost when you switch */}
+        <div role="tabpanel" id="panel-fund" aria-labelledby="tab-fund" hidden={tab !== 'fund'}>
+          <DepositSection splitId={splitId} onDeposited={handleDeposited} onShare={r => openShare(r)} />
+        </div>
+        <div role="tabpanel" id="panel-payout" aria-labelledby="tab-payout" hidden={tab !== 'payout'}>
+          <DistributeSection splitId={splitId} balance={balance} onDistributed={handleDistributed} onShare={r => openShare(r)} />
+        </div>
+      </div>
+
       {/* Recipients */}
-      <div className="rounded-3xl p-6" style={{
-        background: 'rgba(255,255,255,0.04)',
-        border: '1px solid rgba(245,200,66,0.10)',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.20)',
-      }}>
-        <div className="flex items-center justify-between mb-5">
+      <div className="surface rounded-3xl p-5">
+        <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <GitBranch className="size-3.5" style={{ color: 'var(--accent)' }} />
             <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.08em' }}>Recipients</span>
@@ -464,19 +551,28 @@ export function SplitCard({ splitId }: Props) {
             {isCreator && tagsOnChain && addrs.length > 0 && !editingTags && (
               <button
                 onClick={() => setEditingTags(true)}
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all active:scale-95"
-                style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--ink-2)', boxShadow: '0 0 0 1px rgba(245,200,66,0.18)' }}
+                className="btn-ghost flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
               >
                 Edit tags
               </button>
             )}
             {addrs.length > 0 && (
-              <span className="text-xs font-medium rounded-full px-2 py-0.5" style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)' }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)' }}>
                 {addrs.length}
               </span>
             )}
           </div>
         </div>
+
+        {/* Who gets what, at a glance */}
+        {addrs.length > 0 && (
+          <div role="img" aria-label="Share breakdown by recipient" className="mb-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+            {addrs.map((addr, i) => (
+              <span key={addr} className="h-full rounded-full transition-all duration-700"
+                style={{ width: `${Number(bpsArr[i] ?? 0n) / 100}%`, background: recipientColor(i), minWidth: 3 }} />
+            ))}
+          </div>
+        )}
 
         {editingTags && (
           <RecipientTagsEditor splitId={splitId} addrs={addrs} labelFor={labelFor} onClose={() => setEditingTags(false)} />
@@ -484,35 +580,35 @@ export function SplitCard({ splitId }: Props) {
 
         {recLoading ? (
           <div className="space-y-2.5">
-            {[1, 2, 3].map(i => <div key={i} className="h-11 rounded-xl animate-pulse" style={{ background: 'rgba(255,255,255,0.06)' }} />)}
+            {[1, 2, 3].map(i => <div key={i} className="skeleton h-14 rounded-2xl" />)}
           </div>
         ) : addrs.length === 0 ? (
-          <div className="py-10 flex flex-col items-center gap-3 text-center">
-            <div className="size-12 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(245,200,66,0.10)' }}>
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <div className="flex size-12 items-center justify-center rounded-2xl" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(245,200,66,0.10)' }}>
               <GitBranch className="size-5" style={{ color: 'var(--subtle)' }} />
             </div>
             <div>
               <p className="text-sm font-medium" style={{ color: 'var(--muted)' }}>No recipients configured</p>
-              <p className="text-xs mt-1" style={{ color: 'var(--subtle)' }}>This split has no recipients yet</p>
+              <p className="mt-1 text-xs" style={{ color: 'var(--subtle)' }}>This split has no recipients yet</p>
             </div>
           </div>
         ) : (
           <div className="space-y-2">
             {addrs.map((addr, i) => {
               const pct = bpsToPercent(bpsArr[i] ?? 0n)
-              const width = `${(Number(bpsArr[i] ?? 0n) / 100)}%`
               const label = labelFor(addr)
+              const color = recipientColor(i)
               return (
-                <div key={addr} className="rounded-2xl px-4 py-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(245,200,66,0.08)' }}>
+                <div key={addr} className="rounded-2xl px-4 py-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="size-5 rounded-full flex items-center justify-center shrink-0"
-                        style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--muted)', fontSize: '0.65rem' }}>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex size-6 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold"
+                        style={{ background: `${color}26`, color, boxShadow: `inset 0 0 0 1px ${color}55` }}>
                         {i + 1}
                       </div>
                       <div className="min-w-0">
                         {label && (
-                          <p className="display truncate text-[0.95rem] font-bold leading-tight mb-0.5" style={{ color: '#F2CC66', letterSpacing: '-0.02em' }}>
+                          <p className="display mb-0.5 truncate text-[0.95rem] font-bold leading-tight" style={{ color: '#F2CC66', letterSpacing: '-0.02em' }}>
                             {label}
                           </p>
                         )}
@@ -524,13 +620,10 @@ export function SplitCard({ splitId }: Props) {
                         </div>
                       </div>
                     </div>
-                    <div className="shrink-0 flex items-baseline gap-0.5">
-                      <span className="display text-lg font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{pct}</span>
+                    <div className="flex shrink-0 items-baseline gap-0.5">
+                      <span className="display text-lg font-bold tabular-nums" style={{ color }}>{pct}</span>
                       <span className="text-xs font-medium" style={{ color: 'var(--muted)' }}>%</span>
                     </div>
-                  </div>
-                  <div className="mt-2.5 h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                    <div className="h-full rounded-full transition-all duration-700" style={{ width, background: 'rgba(245,200,66,0.55)' }} />
                   </div>
                 </div>
               )
@@ -545,18 +638,15 @@ export function SplitCard({ splitId }: Props) {
         )}
       </div>
 
-      {/* Distribute */}
-      <DistributeSection splitId={splitId} balance={balance} onDistributed={handleDistributed} />
-
-      {/* Divider */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1 h-px" style={{ background: 'rgba(245,200,66,0.10)' }} />
-        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--subtle)', letterSpacing: '0.1em' }}>Send</span>
-        <div className="flex-1 h-px" style={{ background: 'rgba(245,200,66,0.10)' }} />
-      </div>
-
-      {/* Deposit */}
-      <DepositSection splitId={splitId} onDeposited={handleDeposited} />
+      <ShareSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        data={shareOpen ? cardFor(shareReceipt) : null}
+        path={splitPath(chain.key, splitId)}
+        title={shareReceipt ? 'Share receipt' : 'Share this split'}
+        shareText={shareText}
+        fileName={`paysplit-${chain.key}-split-${splitId.toString()}${shareReceipt ? '-receipt' : ''}.png`}
+      />
     </div>
   )
 }

@@ -1,14 +1,15 @@
 /**
- * Shows a list of splits created by the connected wallet (newest first),
- * plus a "Jump to any split ID" input.
+ * Your splits on the active network (newest first), with search, and a "Jump to any split" input.
+ * Balances come from one batched read shared with the Home summary.
  */
 import { useState } from 'react'
 import { useAccount, useReadContract } from 'wagmi'
-import { ChevronRight, Hash, Trash2, X, Check } from 'lucide-react'
+import { ChevronRight, Hash, Search, Trash2, X, Check } from 'lucide-react'
 import { useChain } from '@/hooks/useChain'
 import { useSplitIds } from '@/hooks/useSplitIds'
 import { hideSplit, filterVisible } from '@/hooks/useSplitTitle'
 import { displayName, useSplitNames } from '@/hooks/useSplitName'
+import { useSplitSummaries, type SplitSummary } from '@/hooks/useSplitSummaries'
 import { formatUsdc } from '@/utils'
 
 interface Props {
@@ -18,27 +19,23 @@ interface Props {
 }
 
 function SplitRow({
-  splitId, name, selected, onSelect, onHide,
+  splitId, name, summary, selected, onSelect, onHide,
 }: {
   splitId: bigint
   /** On-chain name ("" when the split has none). */
   name: string
+  summary: SplitSummary | undefined
   selected: bigint | null
   onSelect: (id: bigint) => void
   onHide: (id: bigint) => void
 }) {
-  const chain = useChain()
   const isSelected = selected === splitId
   const [confirming, setConfirming] = useState(false)
 
-  const { data } = useReadContract({
-    address: chain.factory.address, abi: chain.factory.abi,
-    functionName: 'getSplit', args: [splitId], chainId: chain.id,
-    query: { refetchInterval: 10000 },
-  })
-  const [, balance, , recipientCount] = (data as [string, bigint, bigint, bigint] | undefined) ?? ['', 0n, 0n, 0n]
-  const title = name
+  const balance = summary?.balance ?? 0n
+  const recipientCount = summary?.recipientCount ?? 0n
   const label = displayName(splitId, name)
+  const ready = balance > 0n
 
   const handleDeleteClick = (e: React.MouseEvent) => { e.stopPropagation(); setConfirming(true) }
   const handleConfirm = (e: React.MouseEvent) => { e.stopPropagation(); onHide(splitId) }
@@ -46,67 +43,62 @@ function SplitRow({
 
   return (
     <div
-      className="flex items-center gap-2 rounded-2xl transition-all"
+      className="flex items-center gap-1 rounded-2xl transition-all"
       style={{
         background: isSelected ? 'rgba(245,200,66,0.08)' : 'rgba(255,255,255,0.03)',
-        border: `1px solid ${isSelected ? 'rgba(245,200,66,0.28)' : 'rgba(255,255,255,0.08)'}`,
-        boxShadow: isSelected ? '0 0 0 0.5px rgba(245,200,66,0.10)' : 'none',
+        border: `1px solid ${isSelected ? 'rgba(245,200,66,0.30)' : 'rgba(255,255,255,0.07)'}`,
       }}
     >
       <button
         onClick={() => onSelect(splitId)}
-        className="flex items-center gap-3 flex-1 min-w-0 px-4 py-3.5 text-left"
+        aria-label={`Open ${label}`}
+        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors hover:bg-white/[0.03]"
       >
-        <div className="size-8 rounded-xl flex items-center justify-center shrink-0"
+        <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl"
           style={{ background: isSelected ? 'rgba(245,200,66,0.16)' : 'rgba(255,255,255,0.06)' }}>
-          <span className="display text-sm font-bold tabular-nums"
-            style={{ color: isSelected ? 'var(--accent)' : 'var(--muted)' }}>
+          <span className="display text-sm font-bold tabular-nums" style={{ color: isSelected ? 'var(--accent)' : 'var(--muted)' }}>
             {splitId.toString()}
           </span>
+          {ready && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-[#131313]" style={{ background: 'var(--emerald)' }} aria-label="Funds ready to pay out" />}
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="display truncate text-[0.95rem] font-bold leading-tight"
-            style={{ color: title ? '#F2CC66' : isSelected ? 'var(--ink)' : 'var(--ink-2)', letterSpacing: '-0.02em' }}>
+            style={{ color: name ? '#F2CC66' : isSelected ? 'var(--ink)' : 'var(--ink-2)', letterSpacing: '-0.02em' }}>
             {label}
           </p>
-          <p className="text-xs tabular-nums mt-1" style={{ color: 'var(--muted)' }}>
-            {title ? <span style={{ opacity: 0.75 }}>Split #{splitId.toString()} · </span> : null}
-            {formatUsdc(balance)} USDC · {recipientCount.toString()} {recipientCount === 1n ? 'recipient' : 'recipients'}
+          <p className="mt-1 text-xs tabular-nums" style={{ color: 'var(--muted)' }}>
+            {summary ? (
+              <>
+                <span style={{ color: ready ? 'var(--emerald)' : undefined, fontWeight: ready ? 600 : undefined }}>{formatUsdc(balance)} USDC</span>
+                {' · '}{recipientCount.toString()} {recipientCount === 1n ? 'recipient' : 'recipients'}
+              </>
+            ) : <span className="skeleton inline-block h-3 w-32 rounded" />}
           </p>
         </div>
-        <ChevronRight className="size-4 shrink-0"
-          style={{ color: isSelected ? 'var(--accent)' : 'var(--muted)', opacity: isSelected ? 1 : 0.5 }} />
+        <ChevronRight className="size-4 shrink-0" style={{ color: isSelected ? 'var(--accent)' : 'var(--muted)', opacity: isSelected ? 1 : 0.5 }} />
       </button>
 
-      <div className="shrink-0 pr-3 flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1 pr-2">
         {confirming ? (
           <>
-            <button onClick={handleConfirm} title="Confirm remove"
-              className="flex items-center justify-center size-7 rounded-lg transition-all"
-              style={{ background: 'rgba(248,113,113,0.12)', color: '#f87171' }}>
-              <Check className="size-3.5" />
+            <button onClick={handleConfirm} aria-label="Confirm remove from list"
+              className="flex size-10 items-center justify-center rounded-xl transition-all"
+              style={{ background: 'rgba(248,113,113,0.14)', color: '#f87171' }}>
+              <Check className="size-4" />
             </button>
-            <button onClick={handleCancel} title="Cancel"
-              className="flex items-center justify-center size-7 rounded-lg transition-all"
+            <button onClick={handleCancel} aria-label="Cancel"
+              className="flex size-10 items-center justify-center rounded-xl transition-all"
               style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--muted)' }}>
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           </>
         ) : (
           <button
-            onClick={handleDeleteClick} title="Remove from list"
-            className="flex items-center justify-center size-7 rounded-lg transition-all"
+            onClick={handleDeleteClick} aria-label="Remove from list"
+            className="flex size-10 items-center justify-center rounded-xl transition-colors hover:bg-red-400/10 hover:text-red-400"
             style={{ color: 'var(--subtle)' }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(248,113,113,0.10)'
-              e.currentTarget.style.color = '#f87171'
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'transparent'
-              e.currentTarget.style.color = 'var(--subtle)'
-            }}
           >
-            <Trash2 className="size-3.5" />
+            <Trash2 className="size-4" />
           </button>
         )}
       </div>
@@ -119,6 +111,7 @@ export function SplitSelector({ selected, onSelect, onDeselect }: Props) {
   const { address } = useAccount()
   const { ids: rawIds, loading } = useSplitIds(address)
   const [jumpId, setJumpId] = useState('')
+  const [query, setQuery] = useState('')
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set())
 
   const { data: splitCount } = useReadContract({
@@ -145,42 +138,48 @@ export function SplitSelector({ selected, onSelect, onDeselect }: Props) {
   }
 
   const { names } = useSplitNames(visibleIds)
+  const { map: summaries } = useSplitSummaries(visibleIds)
   const showSkeleton = !!address && loading && visibleIds.length === 0
   const canJump = !!address && count !== undefined && count > 0n
 
+  const q = query.trim().toLowerCase()
+  const shownIds = q
+    ? visibleIds.filter(id => displayName(id, names[id.toString()]).toLowerCase().includes(q) || id.toString() === q.replace('#', ''))
+    : visibleIds
+
   return (
-    <div className="rounded-3xl p-5" style={{
-      background: 'rgba(255,255,255,0.03)',
-      border: '1px solid rgba(245,200,66,0.12)',
-      boxShadow: '0 4px 24px rgba(0,0,0,0.22)',
-    }}>
+    <section className="surface rounded-3xl p-5" aria-label="Your splits">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <p className="text-xs font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>
+          <h2 className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>
             Your Splits
-          </p>
-          <span className="rounded-full px-2 py-0.5 text-xs font-semibold"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--ink-2)' }}>
+          </h2>
+          <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--ink-2)' }}>
             {chain.label}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          {visibleIds.length > 1 && (
-            <span className="text-xs" style={{ color: 'var(--subtle)' }}>Newest first</span>
-          )}
-          {visibleIds.length > 0 && (
-            <span className="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
-              style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)' }}>
-              {visibleIds.length}
-            </span>
-          )}
-        </div>
+        {visibleIds.length > 0 && (
+          <span className="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums" style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)' }}>
+            {visibleIds.length}
+          </span>
+        )}
       </div>
 
+      {visibleIds.length > 4 && (
+        <div className="relative mb-3">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: 'var(--muted)' }} aria-hidden />
+          <input
+            value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name or number"
+            aria-label="Search your splits"
+            className="min-h-11 w-full rounded-xl pl-9 pr-3 text-sm outline-none"
+            style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--ink-2)', boxShadow: '0 0 0 1px rgba(245,200,66,0.12)' }}
+          />
+        </div>
+      )}
+
       {/* List: fixed minimum height so the card does not jump between states */}
-      <div className="min-h-[9rem] max-h-[22rem] overflow-y-auto pr-0.5">
+      <div className="max-h-[24rem] min-h-[9rem] overflow-y-auto pr-0.5">
         {!address ? (
           <div className="flex h-[9rem] flex-col items-center justify-center text-center">
             <p className="text-sm font-medium" style={{ color: 'var(--ink-2)' }}>Connect your wallet</p>
@@ -188,59 +187,57 @@ export function SplitSelector({ selected, onSelect, onDeselect }: Props) {
           </div>
         ) : showSkeleton ? (
           <div className="space-y-2.5">
-            {[1, 2].map(i => (
-              <div key={i} className="h-[3.5rem] rounded-2xl animate-pulse"
-                style={{ background: 'rgba(255,255,255,0.06)' }} />
-            ))}
+            {[1, 2].map(i => <div key={i} className="skeleton h-[3.75rem] rounded-2xl" />)}
           </div>
         ) : visibleIds.length === 0 ? (
           <div className="flex h-[9rem] flex-col items-center justify-center text-center">
             <p className="text-sm font-medium" style={{ color: 'var(--ink-2)' }}>No splits created yet</p>
             <p className="mt-1 text-xs" style={{ color: 'var(--subtle)' }}>Tap Create New Split to make your first one</p>
           </div>
+        ) : shownIds.length === 0 ? (
+          <p className="py-8 text-center text-sm" style={{ color: 'var(--muted)' }}>No split matches "{query}"</p>
         ) : (
           <div className="space-y-2">
-            {visibleIds.map(id => (
-              <SplitRow key={`${chain.id}-${id.toString()}`} splitId={id} name={names[id.toString()] ?? ''} selected={selected} onSelect={onSelect} onHide={handleHide} />
+            {shownIds.map(id => (
+              <SplitRow
+                key={`${chain.id}-${id.toString()}`} splitId={id} name={names[id.toString()] ?? ''}
+                summary={summaries[id.toString()]} selected={selected} onSelect={onSelect} onHide={handleHide}
+              />
             ))}
           </div>
         )}
       </div>
 
       {/* Jump to a split by number (always shown, so the card keeps the same shape) */}
-      <div className="mt-4 pt-4 border-t" style={{ borderColor: 'rgba(245,200,66,0.10)' }}>
-        <p className="text-xs mb-2.5" style={{ color: 'var(--muted)' }}>
+      <div className="mt-4 border-t pt-4" style={{ borderColor: 'rgba(245,200,66,0.10)' }}>
+        <label htmlFor="jump-split" className="mb-2.5 block text-xs" style={{ color: 'var(--muted)' }}>
           Jump to any split{' '}
           <span style={{ color: 'var(--subtle)' }}>
             {count !== undefined && count > 0n ? `(1 – ${count.toString()} exist)` : ''}
           </span>
-        </p>
+        </label>
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Hash className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5" style={{ color: 'var(--muted)' }} />
+            <Hash className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: 'var(--muted)' }} aria-hidden />
             <input
-              type="number" min="1" value={jumpId} disabled={!canJump}
+              id="jump-split" type="number" min="1" value={jumpId} disabled={!canJump}
               onChange={e => setJumpId(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleJump()}
               placeholder="Split number"
-              className="w-full rounded-xl pl-8 pr-3 py-2.5 text-sm tabular-nums outline-none disabled:opacity-50"
-              style={{
-                background: 'rgba(255,255,255,0.05)',
-                color: 'var(--ink-2)',
-                boxShadow: '0 0 0 1px rgba(245,200,66,0.12)',
-              }}
+              className="min-h-11 w-full rounded-xl pl-8 pr-3 text-sm tabular-nums outline-none disabled:opacity-50"
+              style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--ink-2)', boxShadow: '0 0 0 1px rgba(245,200,66,0.12)' }}
             />
           </div>
           <button
             disabled={!jumpId || !canJump}
             onClick={handleJump}
-            className="rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-40 transition-opacity hover:opacity-80"
-            style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)' }}
+            className="btn-ghost min-h-11 rounded-xl px-5 text-sm font-semibold disabled:opacity-40"
+            style={{ color: 'var(--accent)' }}
           >
             View
           </button>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

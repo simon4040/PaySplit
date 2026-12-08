@@ -1,10 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { CHAINS, CHAIN_KEYS, type ChainKey } from '@/contract'
 import { ChainContext } from '@/hooks/useChain'
+import { parseDeepLink } from '@/helpers/deeplink'
 
 const STORAGE_KEY = 'selected-chain'
 
 function readInitial(): ChainKey {
+  // A shared link (?chain=base&split=12) wins over the last network this browser used.
+  const linked = parseDeepLink().chain
+  if (linked) return linked
   try {
     const v = localStorage.getItem(STORAGE_KEY)
     // Only a network that is live in this build can be restored (a saved choice may point at one that is not).

@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
 import { ConnectKitButton } from 'connectkit'
 import { Plus, ExternalLink, Sparkles, Users, Wallet, Zap, Loader2, type LucideIcon } from 'lucide-react'
 import { useAccount } from 'wagmi'
 import { explorerAddressUrl } from '@/explorer'
-import { useChain } from '@/hooks/useChain'
+import { useChain, useChainSwitch } from '@/hooks/useChain'
+import { parseDeepLink, syncDeepLink } from '@/helpers/deeplink'
+import { useSplitSummaries } from '@/hooks/useSplitSummaries'
+import { fadeUp } from '@/components/ui'
 import { ChainProvider } from '@/components/ChainProvider'
 import { ChainSwitcher } from '@/components/ChainSwitcher'
 import { BottomNav, useTabs, type Tab } from '@/components/BottomNav'
-import { formatAddress } from '@/utils'
+import { formatAddress, formatUsdc } from '@/utils'
 import { CreateSplitSheet } from '@/components/CreateSplitSheet'
 import { SplitCard } from '@/components/SplitCard'
 import { SplitSelector } from '@/components/SplitSelector'
@@ -33,15 +37,35 @@ function AppInner() {
   const { isConnected, address } = useAccount()
   const [createOpen, setCreateOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
-  const [selectedId, setSelectedId] = useState<bigint | null>(null)
+  // A shared link (?chain=base&split=12) opens that split straight away
+  const [selectedId, setSelectedId] = useState<bigint | null>(() => parseDeepLink().split)
   const [tab, setTab] = useState<Tab>('home')
+  const { setChainKey } = useChainSwitch()
+
+  // Keep the address bar in step with the open split, and follow the browser's back/forward buttons
+  const firstSync = useRef(true)
+  useEffect(() => {
+    syncDeepLink(chain.key, selectedId, firstSync.current)
+    firstSync.current = false
+  }, [chain.key, selectedId])
+  useEffect(() => {
+    const onPop = () => {
+      const link = parseDeepLink()
+      if (link.chain && link.chain !== chain.key) setChainKey(link.chain)
+      setSelectedId(link.split)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [chain.key, setChainKey])
   const totals = useTotalPoints()
   // A tab that does not exist on this network (Stocks outside Base) falls back to Home
   const available = useTabs()
   const activeTab: Tab = available.includes(tab) ? tab : 'home'
   // Feature cards are an intro: shown until you have created a split
   const myIds = useSplitIds(address)
-  const hasSplits = isConnected && filterVisible(chain.id, myIds.ids).length > 0
+  const myVisibleIds = filterVisible(chain.id, myIds.ids)
+  const hasSplits = isConnected && myVisibleIds.length > 0
+  const summary = useSplitSummaries(hasSplits ? myVisibleIds : [])
   const showIntro = !isConnected || (!myIds.loading && !hasSplits)
 
   const handleCreated = (id: bigint) => {
@@ -125,20 +149,47 @@ function AppInner() {
         )}
 
         {/* One keyed wrapper: when the network changes, the whole page resets and loads fresh data */}
-        <div key={`${activeTab}-${chain.id}`} className="space-y-5">
+        <motion.div key={`${activeTab}-${chain.id}`} className="space-y-5" {...fadeUp}>
 
         {/* ───────── Home ───────── */}
         {activeTab === 'home' && selectedId === null && (
           <>
-            <div className="rounded-3xl p-6" style={{
-              background: 'linear-gradient(135deg, rgba(245,200,66,0.07) 0%, rgba(255,255,255,0.02) 100%)',
-              border: '1px solid rgba(245,200,66,0.14)',
-              boxShadow: '0 8px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04)',
-            }}>
+            <div className="surface-hero rounded-3xl p-6">
+              {hasSplits ? (
+                <div className="mb-5">
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>
+                    Across your splits · {chain.label}
+                  </p>
+                  <p className="mt-2 flex items-baseline gap-2">
+                    <span className="display font-bold tabular-nums" style={{ color: 'var(--ink)', fontSize: 'clamp(2.2rem,9vw,2.9rem)', letterSpacing: '-0.04em', lineHeight: 1 }}>
+                      {summary.loading ? '…' : formatUsdc(summary.total)}
+                    </span>
+                    <span className="text-lg font-medium" style={{ color: 'var(--accent)' }}>USDC</span>
+                  </p>
+                  <p className="mt-3 flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                    <span className="rounded-full px-2.5 py-1" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--ink-2)' }}>
+                      {myVisibleIds.length} {myVisibleIds.length === 1 ? 'split' : 'splits'}
+                    </span>
+                    {summary.readyCount > 0 && (
+                      <span className="rounded-full px-2.5 py-1 font-semibold" style={{ background: 'var(--emerald-dim)', color: 'var(--emerald)' }}>
+                        {summary.readyCount} ready to pay out
+                      </span>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="mb-5">
+                  <h1 className="display text-2xl font-bold" style={{ color: 'var(--ink)', letterSpacing: '-0.03em', lineHeight: 1.15 }}>
+                    Split USDC, <span style={{ background: 'var(--gold-grad)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>fairly.</span>
+                  </h1>
+                  <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+                    Create a split, add recipients and shares, fund it, and pay everyone in one click.
+                  </p>
+                </div>
+              )}
               <button
                 onClick={() => setCreateOpen(true)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-4 text-sm font-semibold transition-all active:scale-[0.99]"
-                style={{ background: 'var(--accent)', color: '#0c0c0c', boxShadow: '0 4px 28px rgba(245,200,66,0.28)' }}
+                className="btn-gold inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-sm font-bold"
               >
                 <Plus className="size-4" />
                 Create New Split
@@ -189,18 +240,18 @@ function AppInner() {
             <div className="flex items-center justify-between">
               <button
                 onClick={() => setSelectedId(null)}
-                className="flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-70"
+                className="flex min-h-11 items-center gap-1.5 pr-3 text-sm font-medium transition-opacity hover:opacity-70"
                 style={{ color: 'var(--muted)' }}
               >
-                <svg className="size-4" fill="none" viewBox="0 0 16 16">
+                <svg className="size-4" fill="none" viewBox="0 0 16 16" aria-hidden>
                   <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 All splits
               </button>
               <button
                 onClick={() => setCreateOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
-                style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)', boxShadow: '0 0 0 1px rgba(245,200,66,0.20)' }}
+                className="btn-ghost flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+                style={{ color: 'var(--accent)' }}
               >
                 <Plus className="size-3" /> New
               </button>
@@ -215,7 +266,7 @@ function AppInner() {
         {activeTab === 'bridge' && <BridgePage />}
         {activeTab === 'rewards' && <RewardsPage />}
         {activeTab === 'stocks' && <StocksPage />}
-        </div>
+        </motion.div>
       </main>
 
       <BottomNav tab={activeTab} onChange={handleTab} />

@@ -1,5 +1,7 @@
+import { motion } from 'framer-motion'
 import { ArrowLeftRight, Home, Landmark, Trophy } from 'lucide-react'
 import { useChain } from '@/hooks/useChain'
+import { springs } from '@/components/ui'
 
 export type Tab = 'home' | 'bridge' | 'rewards' | 'stocks'
 
@@ -16,22 +18,25 @@ export function useTabs(): Tab[] {
   return ITEMS.filter(i => i.key !== 'stocks' || !!chain.stock).map(i => i.key)
 }
 
-/** Fixed bottom navigation: Home / Bridge / Rewards, plus Stocks on Base. */
+/** Floating glass dock: Home / Bridge / Rewards, plus Stocks on Base. */
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   const available = useTabs()
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40"
-      style={{
-        background: 'rgba(12,12,12,0.92)',
-        backdropFilter: 'blur(20px) saturate(140%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-        borderTop: '1px solid rgba(245,200,66,0.12)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-      }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4"
+      style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="mx-auto flex max-w-md items-stretch justify-around px-3 py-2">
+      <div
+        className="pointer-events-auto mx-auto flex max-w-md items-stretch justify-around gap-1 rounded-[1.75rem] p-1.5"
+        style={{
+          background: 'var(--glass)',
+          backdropFilter: 'blur(22px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(160%)',
+          border: '1px solid rgba(245,200,66,0.16)',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
         {ITEMS.filter(i => available.includes(i.key)).map(({ key, label, icon: Icon }) => {
           const active = tab === key
           return (
@@ -39,16 +44,18 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
               key={key}
               onClick={() => onChange(key)}
               aria-current={active ? 'page' : undefined}
-              className="flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 transition-all active:scale-[0.97]"
+              className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.4rem] transition-colors active:scale-[0.97]"
               style={{ color: active ? 'var(--accent)' : 'var(--subtle)' }}
             >
-              <span
-                className="flex h-7 w-12 items-center justify-center rounded-full transition-all"
-                style={{ background: active ? 'rgba(245,200,66,0.14)' : 'transparent' }}
-              >
-                <Icon className="size-[1.15rem]" strokeWidth={active ? 2.3 : 1.9} />
-              </span>
-              <span className="text-xs font-semibold" style={{ letterSpacing: '0.01em' }}>{label}</span>
+              {active && (
+                <motion.span
+                  layoutId="nav-pill" transition={springs.snappy}
+                  className="absolute inset-0 rounded-[1.4rem]"
+                  style={{ background: 'linear-gradient(180deg, rgba(245,200,66,0.18) 0%, rgba(245,200,66,0.08) 100%)', boxShadow: 'inset 0 0 0 1px rgba(245,200,66,0.28)' }}
+                />
+              )}
+              <Icon className="relative z-10 size-[1.2rem]" strokeWidth={active ? 2.3 : 1.9} />
+              <span className="relative z-10 text-[0.7rem] font-semibold" style={{ letterSpacing: '0.01em' }}>{label}</span>
             </button>
           )
         })}
