@@ -15,6 +15,7 @@ import { useFeeConfig } from '@/hooks/useFeeConfig'
 import { explorerAddressUrl } from '@/explorer'
 import { bpsToPercent, formatAddress, parseOnchainError } from '@/utils'
 import { StockIcon } from '@/components/StockIcon'
+import { BuyStocksPanel } from '@/components/BuyStocksPanel'
 
 const label = 'text-[0.65rem] font-semibold uppercase tracking-widest'
 
@@ -118,6 +119,9 @@ export function StocksPage() {
   const isWrongChain = isConnected && chainId !== chain.id
   const isOwner = !!address && !!fee.owner && address.toLowerCase() === fee.owner.toLowerCase()
   const canConnect = isOwner && !!router && !!snap && !snap.wired
+  // The buy helper is for whoever runs the treasury: the protocol owner, the router owner, or the treasury wallet itself
+  const managers = [fee.owner, router?.owner, snap?.treasury].filter((a): a is `0x${string}` => !!a).map(a => a.toLowerCase())
+  const canBuy = isConnected && !!address && !!snap && managers.includes(address.toLowerCase())
   const holdings = snap?.holdings ?? stock.tokens.map(token => ({ token, deployed: false, decimals: 18, balance: null as bigint | null }))
   // Dollar values: USDC at 1:1, stocks at the configured (illustrative) price. Display only.
   const illustrative = stock.priceBasis === 'illustrative'
@@ -319,6 +323,11 @@ export function StocksPage() {
             Anyone can send waiting fees on. {stockPct}% goes to the treasury and {restPct}% to the fee wallet.
           </p>
         </div>
+      )}
+
+      {/* Owner-only: opens a swap venue with USDC -> stock chosen. Never signs or moves funds itself. */}
+      {canBuy && snap && (
+        <BuyStocksPanel treasury={snap.treasury} usdcRaw={snap.treasuryUsdc} tokens={stock.tokens} onRefresh={() => { refresh() }} />
       )}
 
       {/* Holdings */}
