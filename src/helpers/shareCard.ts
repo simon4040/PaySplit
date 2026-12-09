@@ -7,7 +7,7 @@ import { CHAIN_COLOR, recipientColor } from '@/components/ui'
 export interface CardRecipient { label: string; addr: string; bps: number }
 
 export interface CardData {
-  kind: 'split' | 'payout' | 'deposit'
+  kind: 'split' | 'payout' | 'deposit' | 'rank'
   chainKey: string
   chainLabel: string
   splitName: string
@@ -21,6 +21,12 @@ export interface CardData {
   footer: string
   /** Site host shown bottom left. */
   host: string
+  /** Unit after the headline number (defaults to USDC). */
+  unit?: string
+  /** Line under the title (defaults to "Split #id · network"). */
+  subtitle?: string
+  /** Replaces the recipients panel with a ranked list (used by the rank card). */
+  panel?: { title: string; rows: { label: string; value: string; strong?: boolean }[] }
 }
 
 const W = 1200
@@ -31,8 +37,9 @@ const SG = '"Space Grotesk", "DM Sans", system-ui, sans-serif'
 const DM = '"DM Sans", system-ui, sans-serif'
 const MONO = '"JetBrains Mono", Menlo, monospace'
 
-const KIND_LABEL = { split: 'SPLIT', payout: 'PAYOUT RECEIPT', deposit: 'DEPOSIT RECEIPT' } as const
-const STAT_LABEL = { split: 'BALANCE', payout: 'PAID OUT', deposit: 'ADDED TO SPLIT' } as const
+const KIND_LABEL = { split: 'SPLIT', payout: 'PAYOUT RECEIPT', deposit: 'DEPOSIT RECEIPT', rank: 'STR RANK' } as const
+const STAT_LABEL = { split: 'BALANCE', payout: 'PAID OUT', deposit: 'ADDED TO SPLIT', rank: 'TOTAL STR' } as const
+const MEDAL = ['#F5C842', '#D3D8DF', '#D08A4E'] as const
 
 type Ctx = CanvasRenderingContext2D
 
@@ -135,7 +142,7 @@ export async function renderShareCard(d: CardData): Promise<Blob> {
   c.fillStyle = '#fff'; c.font = `700 52px ${SG}`; c.textAlign = 'left'
   c.fillText(fit(c, d.splitName, 520), 60, 250)
   c.fillStyle = '#b8b8b8'; c.font = `500 20px ${DM}`
-  c.fillText(`Split #${d.splitId} · ${d.chainLabel}`, 60, 286)
+  c.fillText(d.subtitle ?? `Split #${d.splitId} · ${d.chainLabel}`, 60, 286)
 
   c.fillStyle = '#a0a0a0'; c.font = `700 13px ${DM}`; spaced(c, STAT_LABEL[d.kind], 60, 360, 3)
   let size = 78
@@ -143,7 +150,7 @@ export async function renderShareCard(d: CardData): Promise<Blob> {
   while (c.measureText(d.amount).width > 360 && size > 40) { size -= 4; c.font = `700 ${size}px ${SG}` }
   c.fillStyle = '#fff'; c.fillText(d.amount, 60, 360 + 12 + size * 0.82)
   const numW = c.measureText(d.amount).width
-  c.fillStyle = GOLD; c.font = `600 28px ${SG}`; c.fillText('USDC', 60 + numW + 14, 360 + 12 + size * 0.82)
+  c.fillStyle = GOLD; c.font = `600 28px ${SG}`; c.fillText(d.unit ?? 'USDC', 60 + numW + 14, 360 + 12 + size * 0.82)
   c.fillStyle = '#c8c8c8'; c.font = `500 20px ${DM}`
   c.fillText(fit(c, d.detail, 540), 60, 360 + 12 + size * 0.82 + 44)
 
@@ -151,32 +158,48 @@ export async function renderShareCard(d: CardData): Promise<Blob> {
   const cx = 640, cy = 150, cw = 500, ch = 380
   rr(c, cx, cy, cw, ch, 28); c.fillStyle = 'rgba(255,255,255,0.045)'; c.fill()
   c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1.2; c.stroke()
-  c.fillStyle = '#a0a0a0'; c.font = `700 13px ${DM}`; spaced(c, 'RECIPIENTS', cx + 32, cy + 48, 3)
-  c.fillStyle = GOLD; c.font = `700 15px ${DM}`; c.textAlign = 'right'; c.fillText(String(d.recipients.length), cx + cw - 32, cy + 48)
+  if (d.panel) {
+    c.fillStyle = '#a0a0a0'; c.font = `700 13px ${DM}`; spaced(c, d.panel.title, cx + 32, cy + 48, 3)
+    d.panel.rows.slice(0, 6).forEach((r, i) => {
+      const y = cy + 106 + i * 46
+      const medal = i < 3 ? MEDAL[i] : null
+      c.beginPath(); c.arc(cx + 46, y - 7, 14, 0, Math.PI * 2)
+      c.fillStyle = medal ? `${medal}30` : 'rgba(255,255,255,0.08)'; c.fill()
+      c.fillStyle = medal ?? '#c8c8c8'; c.font = `700 15px ${SG}`; c.textAlign = 'center'; c.fillText(String(i + 1), cx + 46, y - 2)
+      c.textAlign = 'left'; c.fillStyle = r.strong ? GOLD : '#fff'; c.font = `500 19px ${MONO}`
+      c.fillText(fit(c, r.label, 220), cx + 74, y)
+      c.textAlign = 'right'; c.fillStyle = r.strong ? GOLD : '#fff'; c.font = `700 22px ${SG}`
+      c.fillText(r.value, cx + cw - 32, y)
+    })
+  } else {
+    c.fillStyle = '#a0a0a0'; c.font = `700 13px ${DM}`; spaced(c, 'RECIPIENTS', cx + 32, cy + 48, 3)
+    c.fillStyle = GOLD; c.font = `700 15px ${DM}`; c.textAlign = 'right'; c.fillText(String(d.recipients.length), cx + cw - 32, cy + 48)
 
-  const barX = cx + 32, barY = cy + 72, barW = cw - 64
-  rr(c, barX, barY, barW, 14, 7); c.save(); c.clip()
-  c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(barX, barY, barW, 14)
-  let off = 0
-  d.recipients.forEach((r, i) => {
-    const w = (r.bps / 10000) * barW
-    c.fillStyle = recipientColor(i); c.fillRect(barX + off, barY, Math.max(w - 2, 1), 14); off += w
-  })
-  c.restore()
+    const barX = cx + 32, barY = cy + 72, barW = cw - 64
+    rr(c, barX, barY, barW, 14, 7); c.save(); c.clip()
+    c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(barX, barY, barW, 14)
+    let off = 0
+    d.recipients.forEach((r, i) => {
+      const w = (r.bps / 10000) * barW
+      c.fillStyle = recipientColor(i); c.fillRect(barX + off, barY, Math.max(w - 2, 1), 14); off += w
+    })
+    c.restore()
 
-  const shown = d.recipients.slice(0, d.recipients.length > 5 ? 4 : 5)
-  shown.forEach((r, i) => {
-    const y = cy + 134 + i * 44
-    c.beginPath(); c.arc(cx + 40, y - 7, 6, 0, Math.PI * 2); c.fillStyle = recipientColor(i); c.fill()
-    c.fillStyle = '#fff'; c.font = `600 20px ${DM}`; c.textAlign = 'left'
-    c.fillText(fit(c, r.label || shortAddr(r.addr), 270), cx + 60, y)
-    const pct = r.bps / 100
-    c.fillStyle = GOLD; c.font = `700 22px ${SG}`; c.textAlign = 'right'
-    c.fillText(`${Number.isInteger(pct) ? pct : pct.toFixed(2).replace(/0+$/, '')}%`, cx + cw - 32, y)
-  })
-  if (d.recipients.length > 5) {
-    c.fillStyle = '#a0a0a0'; c.font = `500 18px ${DM}`; c.textAlign = 'left'
-    c.fillText(`+ ${d.recipients.length - 4} more recipients`, cx + 60, cy + 134 + 4 * 44)
+    const shown = d.recipients.slice(0, d.recipients.length > 5 ? 4 : 5)
+    shown.forEach((r, i) => {
+      const y = cy + 134 + i * 44
+      c.beginPath(); c.arc(cx + 40, y - 7, 6, 0, Math.PI * 2); c.fillStyle = recipientColor(i); c.fill()
+      c.fillStyle = '#fff'; c.font = `600 20px ${DM}`; c.textAlign = 'left'
+      c.fillText(fit(c, r.label || shortAddr(r.addr), 270), cx + 60, y)
+      const pct = r.bps / 100
+      c.fillStyle = GOLD; c.font = `700 22px ${SG}`; c.textAlign = 'right'
+      c.fillText(`${Number.isInteger(pct) ? pct : pct.toFixed(2).replace(/0+$/, '')}%`, cx + cw - 32, y)
+    })
+    if (d.recipients.length > 5) {
+      c.fillStyle = '#a0a0a0'; c.font = `500 18px ${DM}`; c.textAlign = 'left'
+      c.fillText(`+ ${d.recipients.length - 4} more recipients`, cx + 60, cy + 134 + 4 * 44)
+    }
+
   }
 
   // Footer

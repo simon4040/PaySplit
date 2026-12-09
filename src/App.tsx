@@ -24,6 +24,10 @@ import { useSplitIds } from '@/hooks/useSplitIds'
 import { filterVisible } from '@/hooks/useSplitTitle'
 import { SplitHeading } from '@/components/SplitHeading'
 import { Logo } from '@/components/Logo'
+import { QuickActions } from '@/components/home/QuickActions'
+import { NetworkPulse } from '@/components/home/NetworkPulse'
+import { RewardsSnapshot } from '@/components/home/RewardsSnapshot'
+import { ExploreSplits } from '@/components/home/ExploreSplits'
 
 const FEATURES: { icon: LucideIcon; label: string; body: string }[] = [
   { icon: Users, label: 'Custom splits', body: 'Name it, add recipients and exact shares.' },
@@ -201,8 +205,20 @@ function AppInner() {
               </p>
             </div>
 
+            {/* One-tap shortcuts */}
+            <QuickActions onCreate={() => setCreateOpen(true)} onNavigate={handleTab} />
+
             {/* Your Splits: always shown, same place every time */}
             <SplitSelector selected={selectedId} onSelect={setSelectedId} onDeselect={() => setSelectedId(null)} />
+
+            {/* Discover: the newest public splits that hold or have paid out USDC */}
+            <ExploreSplits onSelect={setSelectedId} />
+
+            {/* Live numbers across every network; tap one to switch */}
+            <NetworkPulse onPick={key => { setChainKey(key); handleChainChange() }} />
+
+            {/* Your STR, rank, streak and the top earners */}
+            <RewardsSnapshot onNavigate={handleTab} />
 
             {/* Stock Treasury summary: Base only (renders nothing on other networks) */}
             {chain.key === 'base' && <StockSummaryLink onOpen={() => setTab('stocks')} />}
