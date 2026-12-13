@@ -121,7 +121,7 @@ The rates below were read from the contracts. The owner can change them.
 | Base | 32 bps (0.32%) | FeeRouter `0xcA562447C63e8FE4bA21fc8D0ae8229838095c86` |
 | Arbitrum One | 32 bps (0.32%) | `0x7B5637640287a423F5094aD5F042D5cB0C1FBf6e` |
 
-On Base the factory's fee recipient is the FeeRouter, so the stock split is already switched on. A 100 USDC deposit on Base at 32 bps sends 0.32 USDC to the router and credits 99.68 USDC to the split. The same deposit on Arc or Arbitrum at 50 bps sends 0.50 USDC straight to the fee wallet and credits 99.50 USDC.
+On Base the factory's fee recipient is the FeeRouter, so the stock split is already switched on. A 100 USDC deposit on Base at 32 bps sends 0.32 USDC to the router and credits 99.68 USDC to the split. The same deposit on Arc or Arbitrum at 32 bps sends 0.32 USDC straight to the fee wallet and credits 99.68 USDC.
 
 A deposit reverts if the recipient list changed after you opened the split, so you cannot pay an outdated share table.
 
