@@ -56,7 +56,7 @@ Splits, fees, and points are not shared across chains. The same wallet can use a
 | USDC (6 decimals) | [`0x3600…0000`](https://explorer.arc.io/address/0x3600000000000000000000000000000000000000) | [`0x8335…2913`](https://basescan.org/address/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913) | [`0xaf88…5831`](https://arbiscan.io/address/0xaf88d065e77c8cC2239327C5EDb3A432268e5831) |
 | CCTP domain | `26` | `6` | `3` |
 | Explorer | [explorer.arc.io](https://explorer.arc.io) | [basescan.org](https://basescan.org) | [arbiscan.io](https://arbiscan.io) |
-| Deposit fee right now | 0.50% (50 bps) | 0.32% (32 bps) | 0.50% (50 bps) |
+| Deposit fee right now | 0.32% (32 bps) | 0.32% (32 bps) | 0.32% (32 bps) |
 | Stock Treasury | No | Yes | No |
 
 Full USDC addresses:
