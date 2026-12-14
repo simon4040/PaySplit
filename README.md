@@ -32,7 +32,7 @@ A small protocol fee is taken on deposits and bridges. On Base, 30% of those fee
 
 1. Open **[paysplit-protocol.vercel.app](https://paysplit-protocol.vercel.app)** and connect a wallet.
 2. Pick **Arc**, **Base**, or **Arbitrum**. Each network has its own splits, balances, names, and points.
-3. **Create a split.** Give it a name, add up to 20 recipients, and set shares that add up to 100%. Recipients can have a name or tag. Names and tags are stored on-chain.
+3. **Create a split.** Give it a name, add up to 20 recipients, and set shares that add up to 100%. Start from Even, 50/50, thirds, or 70/30. People you have paid before can be added again from this device. Recipients can have a name or tag. Names and tags are stored on-chain.
 4. **Deposit USDC.** The screen shows the protocol fee and the amount that actually lands in the split before you confirm.
 5. **Distribute.** Anyone can pay every recipient in one transaction. A share that cannot be delivered stays claimable by that recipient. It is never given to anyone else.
 

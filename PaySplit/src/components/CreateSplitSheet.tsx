@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X, Plus, Trash2, Loader2, GitBranch } from 'lucide-react'
 import { toast } from 'sonner'
 import { useChain } from '@/hooks/useChain'
-import { parseOnchainError } from '@/utils'
+import { parseOnchainError, formatAddress } from '@/utils'
 import { setRecipientLabel } from '@/hooks/useSplitTitle'
 import { MAX_NAME_BYTES, cleanName, nameBytes } from '@/hooks/useSplitName'
 import { MAX_LABEL_BYTES } from '@/hooks/useRecipientLabels'
@@ -18,6 +18,75 @@ interface Props {
 }
 
 interface Row { addr: string; pct: string; label: string }
+interface Person { addr: string; label: string }
+
+const PEOPLE_KEY = 'paysplit-people'
+const MAX_PEOPLE = 24
+
+function loadPeople(): Person[] {
+  try {
+    const raw = localStorage.getItem(PEOPLE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as Person[]
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(p => typeof p?.addr === 'string' && /^0x[0-9a-fA-F]{40}$/.test(p.addr)).slice(0, MAX_PEOPLE)
+  } catch { return [] }
+}
+
+/** Remember wallets from a split the user actually submitted. Newest first. A blank label keeps the old one. */
+function rememberPeople(rows: Row[]): Person[] {
+  const prev = loadPeople()
+  const known = new Map(prev.map(p => [p.addr.toLowerCase(), p]))
+  const next: Person[] = []
+  const seen = new Set<string>()
+  for (const r of rows) {
+    const addr = r.addr.trim()
+    if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) continue
+    const key = addr.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const label = r.label.trim() || known.get(key)?.label || ''
+    next.push({ addr, label })
+  }
+  for (const p of prev) {
+    const key = p.addr.toLowerCase()
+    if (!seen.has(key)) { seen.add(key); next.push(p) }
+  }
+  const kept = next.slice(0, MAX_PEOPLE)
+  try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(kept)) } catch { /* storage unavailable */ }
+  return kept
+}
+
+type TemplateId = 'even' | 'half' | 'thirds' | 'seventy'
+const TEMPLATE_BPS: Record<Exclude<TemplateId, 'even'>, number[]> = {
+  half: [5000, 5000],
+  thirds: [3333, 3333, 3334],
+  seventy: [7000, 3000],
+}
+const TEMPLATES: { id: TemplateId; label: string }[] = [
+  { id: 'even', label: 'Even' },
+  { id: 'half', label: '50 / 50' },
+  { id: 'thirds', label: 'Thirds' },
+  { id: 'seventy', label: '70 / 30' },
+]
+
+function pctText(bps: number): string {
+  const v = bps / 100
+  return Number.isInteger(v) ? String(v) : v.toFixed(2)
+}
+
+function evenShares(n: number): string[] {
+  const count = Math.max(n, 1)
+  const base = Math.floor(10000 / count)
+  const rem = 10000 - base * count
+  return Array.from({ length: count }, (_, i) => pctText(base + (i === count - 1 ? rem : 0)))
+}
+
+function withShares(prev: Row[], bps: number[]): Row[] {
+  const next = prev.map(r => ({ ...r }))
+  while (next.length < bps.length) next.push({ addr: '', pct: '', label: '' })
+  return next.slice(0, bps.length).map((r, i) => ({ ...r, pct: pctText(bps[i]) }))
+}
 
 const DEFAULT_ROWS: Row[] = [
   { addr: '', pct: '', label: '' },
@@ -38,6 +107,7 @@ export function CreateSplitSheet({ open, onClose, onCreated }: Props) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [rows, setRows] = useState<Row[]>(DEFAULT_ROWS)
+  const [people, setPeople] = useState<Person[]>(() => loadPeople())
   const { isConnected, chainId } = useAccount()
   const { switchChain } = useSwitchChain()
   const isWrongChain = isConnected && chainId !== chain.id
@@ -59,6 +129,37 @@ export function CreateSplitSheet({ open, onClose, onCreated }: Props) {
 
   const setRow = (i: number, f: keyof Row, v: string) =>
     setRows(p => p.map((r, idx) => idx === i ? { ...r, [f]: v } : r))
+
+  const applyTemplate = (id: TemplateId) => {
+    setRows(prev => {
+      if (id === 'even') {
+        const shares = evenShares(prev.length)
+        return prev.map((r, i) => ({ ...r, pct: shares[i] }))
+      }
+      const bps = TEMPLATE_BPS[id]
+      const extras = prev.slice(bps.length)
+      if (extras.some(r => r.addr.trim() || r.label.trim())) {
+        const shares = evenShares(prev.length)
+        toast.message('Split evenly across the people already added.')
+        return prev.map((r, i) => ({ ...r, pct: shares[i] }))
+      }
+      return withShares(prev, bps)
+    })
+  }
+
+  const addPerson = (person: Person) => {
+    setRows(prev => {
+      if (prev.some(r => r.addr.trim().toLowerCase() === person.addr.toLowerCase())) return prev
+      const empty = prev.findIndex(r => !r.addr.trim())
+      let next: Row[]
+      if (empty >= 0) next = prev.map((r, i) => i === empty ? { ...r, addr: person.addr, label: r.label || person.label } : r)
+      else if (prev.length >= 20) { toast.message('A split can have 20 recipients.'); return prev }
+      else next = [...prev, { addr: person.addr, pct: '', label: person.label }]
+      if (next.some(r => r.pct.trim())) return next
+      const shares = evenShares(next.length)
+      return next.map((r, i) => ({ ...r, pct: shares[i] }))
+    })
+  }
 
   // Step 1: create the split. Step 2: store its name on-chain.
   const createW = useWriteContract()
@@ -168,6 +269,7 @@ export function CreateSplitSheet({ open, onClose, onCreated }: Props) {
   const handleCreate = () => {
     if (isWrongChain) { switchChain({ chainId: chain.id }); return }
     if (!isValid) return
+    setPeople(rememberPeople(rows))
     const addrs = rows.map(r => r.addr.trim() as `0x${string}`)
     const bpsArr = rows.map(r => Math.round(parseFloat(r.pct) * 100))
     createW.writeContract(
@@ -264,6 +366,52 @@ export function CreateSplitSheet({ open, onClose, onCreated }: Props) {
                   Saved on-chain, so it shows on any device. Your wallet asks to confirm the name{saveTagsOnChain ? ' and tags' : ''} right after the split is created.
                 </p>
               </div>
+
+              <div className="mb-5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>Shares</p>
+                <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+                  {TEMPLATES.map(t => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => applyTemplate(t.id)}
+                      className="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-opacity disabled:opacity-40"
+                      style={{ background: 'rgba(245,200,66,0.10)', color: 'var(--accent)', boxShadow: 'inset 0 0 0 1px rgba(245,200,66,0.22)' }}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {people.length > 0 && (
+                <div className="mb-5">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.09em' }}>People</p>
+                  <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+                    {people.map(p => {
+                      const used = rows.some(r => r.addr.trim().toLowerCase() === p.addr.toLowerCase())
+                      return (
+                        <button
+                          key={p.addr}
+                          type="button"
+                          disabled={isBusy || used}
+                          onClick={() => addPerson(p)}
+                          className="shrink-0 rounded-2xl px-3 py-2 text-left transition-opacity disabled:opacity-40"
+                          style={{ background: 'rgba(255,255,255,0.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.08)' }}
+                        >
+                          <span className="block max-w-36 truncate text-xs font-semibold" style={{ color: 'var(--ink)' }}>
+                            {p.label || formatAddress(p.addr)}
+                          </span>
+                          {p.label && (
+                            <span className="mono block text-[0.65rem]" style={{ color: 'var(--subtle)' }}>{formatAddress(p.addr)}</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Recipient rows */}
               <div className="space-y-3 mb-4">
