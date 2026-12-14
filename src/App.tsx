@@ -28,6 +28,9 @@ import { QuickActions } from '@/components/home/QuickActions'
 import { NetworkPulse } from '@/components/home/NetworkPulse'
 import { RewardsSnapshot } from '@/components/home/RewardsSnapshot'
 import { ExploreSplits } from '@/components/home/ExploreSplits'
+import { YourMoney } from '@/components/home/YourMoney'
+import { ActivityFeed } from '@/components/home/ActivityFeed'
+import type { ChainKey } from '@/contract'
 
 const FEATURES: { icon: LucideIcon; label: string; body: string }[] = [
   { icon: Users, label: 'Custom splits', body: 'Name it, add recipients and exact shares.' },
@@ -87,6 +90,12 @@ function AppInner() {
   const handleTab = (next: Tab) => {
     if (next === 'home' && activeTab === 'home') setSelectedId(null)
     setTab(next)
+  }
+
+  const openSplit = (key: ChainKey, id: bigint) => {
+    setTab('home')
+    if (key !== chain.key) setChainKey(key)
+    setSelectedId(id)
   }
 
   return (
@@ -205,6 +214,8 @@ function AppInner() {
               </p>
             </div>
 
+            <YourMoney onOpen={openSplit} onPick={key => { setChainKey(key); handleChainChange() }} />
+
             {/* One-tap shortcuts */}
             <QuickActions onCreate={() => setCreateOpen(true)} onNavigate={handleTab} />
 
@@ -213,6 +224,8 @@ function AppInner() {
 
             {/* Discover: the newest public splits that hold or have paid out USDC */}
             <ExploreSplits onSelect={setSelectedId} />
+
+            <ActivityFeed onOpen={openSplit} />
 
             {/* Live numbers across every network; tap one to switch */}
             <NetworkPulse onPick={key => { setChainKey(key); handleChainChange() }} />
