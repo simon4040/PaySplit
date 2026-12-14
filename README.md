@@ -67,7 +67,7 @@ Full USDC addresses:
 | Base | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 | Arbitrum One | `0xaf88d065e77c8cC2239327C5EDb3A432268e5831` |
 
-Every address the app uses lives in [`src/network.ts`](src/network.ts). Nothing else hardcodes a chain or a contract.
+Every address the app uses lives in [`PaySplit/src/network.ts`](PaySplit/src/network.ts). Nothing else hardcodes a chain or a contract.
 
 ---
 
@@ -147,7 +147,7 @@ Nothing in the protocol buys or sells stock. The treasury receives USDC. The Sto
 | Fee wallet (the other 70%) | [`0x7B5637640287a423F5094aD5F042D5cB0C1FBf6e`](https://basescan.org/address/0x7B5637640287a423F5094aD5F042D5cB0C1FBf6e) |
 | Router owner | `0xf5AAf10c58a01fC27919Cc34a64C4F1c99ad7318` |
 
-The holdings list is Coinbase tokenized stock on Base (8 decimals). Balances are plain ERC-20 reads. Icons are served from `public/stocks/`. There is no live USD price in the app, so mainnet shows quantities, not dollar values. These tokens follow their issuer's own transfer rules.
+The holdings list is Coinbase tokenized stock on Base (8 decimals). Balances are plain ERC-20 reads. Icons are served from `PaySplit/public/stocks/`. There is no live USD price in the app, so mainnet shows quantities, not dollar values. These tokens follow their issuer's own transfer rules.
 
 | Token | Name | Contract |
 |---|---|---|
@@ -171,7 +171,7 @@ The holdings list is Coinbase tokenized stock on Base (8 decimals). Balances are
 | MSTRc | Strategy | `0xb2000000000000000000004884b426556b92883d` |
 | GMEc | GameStop | `0xb2000000000000000000007790ed6E48e06eD935` |
 
-To add a ticker, copy its address into the Base `stock.tokens` list in [`src/network.ts`](src/network.ts) and add an icon at `public/stocks/<symbol>.png`. The public list is [Coinbase tokenized stocks](https://api.coinbase.com/v1/tokenized-stocks).
+To add a ticker, copy its address into the Base `stock.tokens` list in [`PaySplit/src/network.ts`](PaySplit/src/network.ts) and add an icon at `PaySplit/public/stocks/<symbol>.png`. The public list is [Coinbase tokenized stocks](https://api.coinbase.com/v1/tokenized-stocks).
 
 ---
 
@@ -205,11 +205,11 @@ Five contracts. `SplitFactory`, `StrPoints`, `SplitNames`, and `RecipientLabels`
 
 | Contract | File | Role |
 |---|---|---|
-| `SplitFactory` | [`contracts/SplitFactory.sol`](contracts/SplitFactory.sol) | Creates splits, holds USDC, takes the protocol fee |
-| `StrPoints` | [`contracts/StrPoints.sol`](contracts/StrPoints.sol) | Points, check-in, leaderboard data, CCTP bridge |
-| `SplitNames` | [`contracts/SplitNames.sol`](contracts/SplitNames.sol) | On-chain split names. Only the creator can set one |
-| `RecipientLabels` | [`contracts/RecipientLabels.sol`](contracts/RecipientLabels.sol) | On-chain recipient names and tags. Only the creator can set them |
-| `FeeRouter` | [`contracts/FeeRouter.sol`](contracts/FeeRouter.sol) | Base only. Splits incoming fees between the treasury and the fee wallet |
+| `SplitFactory` | [`PaySplit/contracts/SplitFactory.sol`](PaySplit/contracts/SplitFactory.sol) | Creates splits, holds USDC, takes the protocol fee |
+| `StrPoints` | [`PaySplit/contracts/StrPoints.sol`](PaySplit/contracts/StrPoints.sol) | Points, check-in, leaderboard data, CCTP bridge |
+| `SplitNames` | [`PaySplit/contracts/SplitNames.sol`](PaySplit/contracts/SplitNames.sol) | On-chain split names. Only the creator can set one |
+| `RecipientLabels` | [`PaySplit/contracts/RecipientLabels.sol`](PaySplit/contracts/RecipientLabels.sol) | On-chain recipient names and tags. Only the creator can set them |
+| `FeeRouter` | [`PaySplit/contracts/FeeRouter.sol`](PaySplit/contracts/FeeRouter.sol) | Base only. Splits incoming fees between the treasury and the fee wallet |
 
 Constructor order, if these are ever redeployed:
 
@@ -293,9 +293,12 @@ This is mainnet. A confirmed transaction moves real USDC and cannot be undone.
 
 ## Develop
 
+The app, contracts, and scripts live in [`PaySplit/`](PaySplit). This README stays at the repository root.
+
 Prerequisites: [Bun](https://bun.sh/) and [Foundry](https://book.getfoundry.sh/getting-started/installation).
 
 ```bash
+cd PaySplit
 bun install
 bun run dev              # http://localhost:5173
 bun run build            # checks addresses, then builds
@@ -305,11 +308,11 @@ bun run contracts:test   # forge test; invariant tests take a few minutes
 bun run abi:sync         # after a contract change, copy ABIs into src/abi/
 ```
 
-No environment variables. Chain ids, USDC, CCTP domains, and every contract address are in [`src/network.ts`](src/network.ts). ABIs are committed under `src/abi/`, so the app builds without compiling Solidity.
+No environment variables. Chain ids, USDC, CCTP domains, and every contract address are in [`PaySplit/src/network.ts`](PaySplit/src/network.ts). ABIs are committed under `PaySplit/src/abi/`, so the app builds without compiling Solidity.
 
-`bun run build` runs `scripts/check-deployments.ts` first. A network whose four addresses are still zero stays hidden. A network with only some of them filled in fails the build, so a half-configured chain cannot be published. The same check applies to a FeeRouter with no treasury.
+`bun run build` runs `PaySplit/scripts/check-deployments.ts` first. A network whose four addresses are still zero stays hidden. A network with only some of them filled in fails the build, so a half-configured chain cannot be published. The same check applies to a FeeRouter with no treasury.
 
-Vercel, for this app: framework Vite, install `bun install`, build `bun run build`, output `dist`, no environment variables.
+Vercel, for this app: set the project **Root Directory** to `PaySplit`. Framework Vite, install `bun install`, build `bun run build`, output `dist`, no environment variables.
 
 ---
 
@@ -317,16 +320,17 @@ Vercel, for this app: framework Vite, install `bun install`, build `bun run buil
 
 | Path | What it is |
 |---|---|
-| `contracts/` | Solidity sources and Foundry tests |
-| `src/network.ts` | The only file with chain ids and addresses |
-| `src/config.ts` | Wallet setup for Arc, Base, and Arbitrum, plus Ethereum for ENS |
-| `src/contract.ts` | Turns `network.ts` and the ABIs into the per-chain clients |
-| `src/App.tsx` | Shell, tabs, and Home |
-| `src/components/` | Bridge, Rewards, Stocks, the create flow, owner settings |
-| `src/hooks/` | On-chain reads for splits, points, names, and fees |
-| `src/bridge.ts` | Bridge quote, CCTP status, and in-progress tracking |
-| `src/abi/` | Committed ABIs |
-| `public/stocks/` | Icons for the Base treasury list |
+| `PaySplit/` | The app, contracts, and scripts |
+| `PaySplit/contracts/` | Solidity sources and Foundry tests |
+| `PaySplit/src/network.ts` | The only file with chain ids and addresses |
+| `PaySplit/src/config.ts` | Wallet setup for Arc, Base, and Arbitrum, plus Ethereum for ENS |
+| `PaySplit/src/contract.ts` | Turns `network.ts` and the ABIs into the per-chain clients |
+| `PaySplit/src/App.tsx` | Shell, tabs, and Home |
+| `PaySplit/src/components/` | Bridge, Rewards, Stocks, the create flow, owner settings |
+| `PaySplit/src/hooks/` | On-chain reads for splits, points, names, and fees |
+| `PaySplit/src/bridge.ts` | Bridge quote, CCTP status, and in-progress tracking |
+| `PaySplit/src/abi/` | Committed ABIs |
+| `PaySplit/public/stocks/` | Icons for the Base treasury list |
 
 Stack: React 18, Vite, TypeScript, Tailwind, wagmi, viem, and ConnectKit. Contracts are Solidity 0.8 with OpenZeppelin, built with Foundry.
 
@@ -334,7 +338,7 @@ Stack: React 18, Vite, TypeScript, Tailwind, wagmi, viem, and ConnectKit. Contra
 
 ## Earlier testnet deployments
 
-This repository's app config is mainnet (`IS_MAINNET` in `src/network.ts`). The addresses below are the previous public testnet deployment. The live app does not call them.
+This repository's app config is mainnet (`IS_MAINNET` in `PaySplit/src/network.ts`). The addresses below are the previous public testnet deployment. The live app does not call them.
 
 An older testnet frontend is still at [use-splitter-testnet.vercel.app](https://use-splitter-testnet.vercel.app).
 
