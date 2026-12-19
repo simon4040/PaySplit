@@ -2,8 +2,6 @@
  * PaySplit Protocol logo: a gold "one stream in, two out" mark in a polished tile, and a stacked wordmark
  * ("PaySplit" over a small spaced-out "PROTOCOL"). Compact enough for a mobile header.
  */
-const GRAD = 'ps-logo-gold'
-
 const goldText: React.CSSProperties = {
   background: 'linear-gradient(180deg, #FFE9A6 0%, #F5C842 100%)',
   WebkitBackgroundClip: 'text',
@@ -11,8 +9,8 @@ const goldText: React.CSSProperties = {
   color: 'transparent',
 }
 
-export function LogoMark({ size = 34 }: { size?: number }) {
-  const g = `url(#${GRAD})`
+export function LogoMark({ size = 34, id = 'ps-logo-gold' }: { size?: number; id?: string }) {
+  const g = `url(#${id})`
   return (
     <span
       className="relative flex shrink-0 items-center justify-center"
@@ -27,7 +25,7 @@ export function LogoMark({ size = 34 }: { size?: number }) {
     >
       <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none" aria-hidden>
         <defs>
-          <linearGradient id={GRAD} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#FFE9A6" />
             <stop offset="1" stopColor="#F5C842" />
           </linearGradient>

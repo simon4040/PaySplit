@@ -25,6 +25,7 @@ import { useSplitIds } from '@/hooks/useSplitIds'
 import { filterVisible } from '@/hooks/useSplitTitle'
 import { SplitHeading } from '@/components/SplitHeading'
 import { Logo } from '@/components/Logo'
+import { LandingPage, rememberApp, shouldOpenApp } from '@/components/LandingPage'
 import { QuickActions } from '@/components/home/QuickActions'
 import { NetworkPulse } from '@/components/home/NetworkPulse'
 import { RewardsSnapshot } from '@/components/home/RewardsSnapshot'
@@ -69,11 +70,11 @@ function SplitDetail({ id, onBack, onCreate }: { id: bigint; onBack: () => void;
   )
 }
 
-function AppInner() {
+function AppInner({ openCreate = false }: { openCreate?: boolean }) {
   const chain = useChain()
   const explorerUrl = explorerAddressUrl(chain.id, chain.factory.address)
   const { isConnected, address } = useAccount()
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(openCreate)
   const [switching, setSwitching] = useState(false)
   // A shared link (?chain=base&split=12) opens that split straight away
   const [selectedId, setSelectedId] = useState<bigint | null>(() => parseDeepLink().split)
@@ -396,9 +397,18 @@ function AppInner() {
 }
 
 export default function App() {
+  const [inApp, setInApp] = useState(shouldOpenApp)
+  const [openCreate, setOpenCreate] = useState(false)
+  const enter = (create: boolean) => {
+    rememberApp()
+    setOpenCreate(create)
+    setInApp(true)
+    window.scrollTo(0, 0)
+  }
+  if (!inApp) return <LandingPage onOpen={() => enter(false)} onStart={() => enter(true)} />
   return (
     <ChainProvider>
-      <AppInner />
+      <AppInner openCreate={openCreate} />
     </ChainProvider>
   )
 }
