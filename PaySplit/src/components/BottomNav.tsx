@@ -18,13 +18,13 @@ export function useTabs(): Tab[] {
   return ITEMS.filter(i => i.key !== 'stocks' || !!chain.stock).map(i => i.key)
 }
 
-/** Floating glass dock: Home / Bridge / Rewards, plus Stocks on Base. */
+/** Floating glass dock: Home / Bridge / Rewards, plus Stocks on Base. Hidden on the desktop shell. */
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   const available = useTabs()
   return (
     <nav
       aria-label="Main"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 lg:hidden"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
       <div
@@ -60,6 +60,34 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
           )
         })}
       </div>
+    </nav>
+  )
+}
+
+/** Vertical nav for the desktop sidebar. Same tabs as the mobile dock. */
+export function SideNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  const available = useTabs()
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-1">
+      {ITEMS.filter(i => available.includes(i.key)).map(({ key, label, icon: Icon }) => {
+        const active = tab === key
+        return (
+          <button
+            key={key}
+            onClick={() => onChange(key)}
+            aria-current={active ? 'page' : undefined}
+            className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition-colors"
+            style={{
+              color: active ? '#0c0c0c' : 'var(--muted)',
+              background: active ? 'var(--gold-grad)' : 'transparent',
+              boxShadow: active ? '0 6px 20px rgba(245,200,66,0.18)' : 'none',
+            }}
+          >
+            <Icon className="size-4" strokeWidth={active ? 2.4 : 1.9} />
+            {label}
+          </button>
+        )
+      })}
     </nav>
   )
 }

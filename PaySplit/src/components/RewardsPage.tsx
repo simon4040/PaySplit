@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { PointsPage } from '@/components/PointsPage'
 import { LeaderboardPage } from '@/components/LeaderboardPage'
+import { useWide } from '@/hooks/useWide'
 
 type View = 'points' | 'leaderboard'
 
@@ -13,7 +14,16 @@ const VIEWS: { key: View; label: string }[] = [
 ]
 
 export function RewardsPage() {
+  const wide = useWide()
   const [view, setView] = useState<View>('points')
+  if (wide) {
+    return (
+      <div className="grid grid-cols-2 items-start gap-6">
+        <PointsPage />
+        <LeaderboardPage />
+      </div>
+    )
+  }
   return (
     <div className="space-y-4">
       <div

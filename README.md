@@ -38,7 +38,7 @@ A small protocol fee is taken on deposits and bridges. On Base, 30% of those fee
 
 A link like `?chain=base&split=12` opens that split directly. Home also lists your splits, and public splits that hold USDC or have paid some out.
 
-The bottom bar is **Home**, **Bridge**, and **Rewards**. **Stocks** appears only on Base.
+The bottom bar on a phone is **Home**, **Bridge**, and **Rewards**. On a wide screen those sit in a sidebar, the open split stays beside your list, and Rewards shows your points and the leaderboard together. **Stocks** appears only on Base.
 
 You need native USDC on the network you are using, plus gas: USDC on Arc, ETH on Base and Arbitrum. On Arc the gas token and the 6-decimal USDC contract are different. Only the contract funds a split.
 
